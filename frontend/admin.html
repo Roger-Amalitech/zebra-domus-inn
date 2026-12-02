@@ -371,18 +371,18 @@
                     </div>
                     <div class="report-dates">
                         <div class="report-date">
-                            <label for="reportFrom">From</label>
-                            <input type="date" id="reportFrom" data-biz-from>
+                            <label for="bizReportFrom">From</label>
+                            <input type="date" id="bizReportFrom" data-biz-from>
                         </div>
                         <div class="report-date">
-                            <label for="reportTo">To</label>
-                            <input type="date" id="reportTo" data-biz-to>
+                            <label for="bizReportTo">To</label>
+                            <input type="date" id="bizReportTo" data-biz-to>
                         </div>
                     </div>
-                </div>
-                <div class="report-actions biz-report-actions">
-                    <button type="button" class="btn btn-ghost btn-small" id="bizPrint">Print or save as PDF</button>
-                    <button type="button" class="btn btn-primary btn-small" id="bizDownload">Download Excel</button>
+                    <div class="report-actions">
+                        <button type="button" class="btn btn-ghost btn-small" id="bizPrint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span class="label-long">Print or save as PDF</span><span class="label-short">Print / PDF</span></button>
+                        <button type="button" class="btn btn-primary btn-small" id="bizDownload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><span class="label-long">Download Excel</span><span class="label-short">Excel</span></button>
+                    </div>
                 </div>
                 <div id="bizReport"></div>
                 <details class="more-figures" id="bizMore">
@@ -538,8 +538,8 @@
                         </div>
                     </div>
                     <div class="report-actions">
-                        <button type="button" class="btn btn-ghost btn-small" id="reportPrint">Print or save as PDF</button>
-                        <button type="button" class="btn btn-primary btn-small" id="reportDownload">Download Excel</button>
+                        <button type="button" class="btn btn-ghost btn-small" id="reportPrint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span class="label-long">Print or save as PDF</span><span class="label-short">Print / PDF</span></button>
+                        <button type="button" class="btn btn-primary btn-small" id="reportDownload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg><span class="label-long">Download Excel</span><span class="label-short">Excel</span></button>
                     </div>
                 </div>
                 <p class="count" id="reportRange" aria-live="polite"></p>
