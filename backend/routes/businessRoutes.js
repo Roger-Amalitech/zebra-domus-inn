@@ -31,7 +31,7 @@
 
    GET   /overview              today and this month, balances, debts, stock value          (money.view)
    GET   /report                ?from &to  profit or loss, money in and out, balances,
-                                and profit for each of the last 12 months                   (money.view)
+                                and profit for each of the last 6 months                    (money.view)
 
    Profit or loss:
      income = rooms and events paid + sales made + other money in
@@ -761,10 +761,10 @@ router.get("/report", requirePermission("money.view"), async (req, res) => {
     const beforeTo = toDay(addDays(p.from, -1));
     const beforeFrom = toDay(addDays(p.from, -length));
 
-    // the last 12 calendar months, for the "month by month" chart (this month so far)
+    // the last 6 calendar months, for the "profit each month" chart (this month so far)
     const today = innToday();
     const monthStarts = [];
-    for (let back = 11; back >= 0; back -= 1) {
+    for (let back = 5; back >= 0; back -= 1) {
       const d = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
       d.setUTCMonth(d.getUTCMonth() - back);
       monthStarts.push(toDay(d));
