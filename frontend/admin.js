@@ -434,6 +434,7 @@
 
         // no tabs at all: hide the empty tab bar
         document.querySelector(".tabs").hidden = firstView() === "account";
+        setUpMore();
 
         $("brandLink").setAttribute("href", "#" + firstView());
     }
@@ -1084,10 +1085,13 @@
             $("view-" + name).hidden = name !== view;
         });
 
-        document.querySelectorAll(".tab").forEach(function (tab) {
+        document.querySelectorAll(".tab, .more-link").forEach(function (tab) {
             if (tab.getAttribute("data-view") === view) tab.setAttribute("aria-current", "page");
             else tab.removeAttribute("aria-current");
         });
+        closeMore(false);
+        var underMore = document.querySelector('.tabs.has-more .tab[data-more][data-view="' + view + '"]:not([hidden])');
+        $("moreTab").classList.toggle("is-current", Boolean(underMore));
 
         if (view === "account") $("accountButton").setAttribute("aria-current", "page");
         else $("accountButton").removeAttribute("aria-current");
@@ -1097,6 +1101,75 @@
         if (changed) window.scrollTo(0, 0);
 
         load(view, false);
+    }
+
+    /* ----- Phones: at most five buttons in the bottom bar ----- */
+    // With more than five sections, Events, Availability, Rooms and Users go under "More".
+    // On a computer all sections stay in the top bar (admin.css hides More there).
+
+    function setUpMore() {
+        var bar = document.querySelector(".tabs");
+        var visible = Array.prototype.filter.call(bar.querySelectorAll(".tab[data-view]"), function (tab) { return !tab.hidden; });
+        var extras = visible.filter(function (tab) { return tab.hasAttribute("data-more"); });
+        var useMore = visible.length > 5 && extras.length > 1;
+        bar.classList.toggle("has-more", useMore);
+        $("moreTab").hidden = !useMore;
+
+        var menu = $("moreMenu");
+        menu.textContent = "";
+        extras.forEach(function (tab) {
+            var link = el("a", { className: "more-link", href: tab.getAttribute("href"), "data-view": tab.getAttribute("data-view") });
+            link.appendChild(tab.querySelector("svg").cloneNode(true));
+            link.appendChild(el("span", { text: tab.querySelector("span").textContent }));
+            if (tab.getAttribute("aria-current") === "page") link.setAttribute("aria-current", "page");
+            menu.appendChild(link);
+        });
+        closeMore(false);
+    }
+
+    function openMore() {
+        $("moreMenu").hidden = false;
+        $("moreTab").setAttribute("aria-expanded", "true");
+        var first = $("moreMenu").querySelector('[aria-current="page"]') || $("moreMenu").querySelector("a");
+        if (first) first.focus();
+    }
+
+    function closeMore(giveFocusBack) {
+        var wasOpen = !$("moreMenu").hidden;
+        $("moreMenu").hidden = true;
+        $("moreTab").setAttribute("aria-expanded", "false");
+        if (wasOpen && giveFocusBack) $("moreTab").focus();
+    }
+
+    $("moreTab").addEventListener("click", function () {
+        if ($("moreMenu").hidden) openMore();
+        else closeMore(false);
+    });
+
+    $("moreMenu").addEventListener("click", function (event) {
+        if (event.target.closest("a")) closeMore(false);
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !$("moreMenu").hidden) {
+            event.preventDefault();
+            closeMore(true);
+        }
+    });
+
+    // a tap anywhere else closes it
+    document.addEventListener("click", function (event) {
+        if ($("moreMenu").hidden) return;
+        if (event.target.closest("#moreMenu") || event.target.closest("#moreTab")) return;
+        closeMore(false);
+    });
+
+    // turning a tablet or widening the window to computer size closes it
+    if (window.matchMedia) {
+        var wide = window.matchMedia("(min-width: 960px)");
+        var onWide = function () { if (wide.matches) closeMore(false); };
+        if (wide.addEventListener) wide.addEventListener("change", onWide);
+        else if (wide.addListener) wide.addListener(onWide);
     }
 
     window.addEventListener("hashchange", function () {
