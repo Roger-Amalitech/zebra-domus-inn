@@ -9,7 +9,9 @@
      rooms and points the guest to the rooms still free
    - makes "Back to the inn" return to exactly where the guest was
    - after booking, shows how to pay: the inn's MoMo Pay code, Airtel Money or bank account,
-     with the amount and the booking reference (window.ZDHowToPay.show, called by script.js).
+     with the amount and the booking reference (window.ZDHowToPay.show, called by script.js);
+     when the inn takes payments online (Paypack), "Pay now" sends the prompt to the guest's phone
+     and waits until the payment is done.
    Prices, the total and sending the booking are still done by script.js. */
 (function () {
     "use strict";
@@ -47,7 +49,20 @@
             checkName: "Check the name, then confirm with your PIN.",
             bankRef: "Write your reference with the transfer.",
             keep: "Keep the payment SMS and your reference.",
-            copy: "Copy", copied: "Copied"
+            copy: "Copy", copied: "Copied",
+            payNowLead: "Pay now from your phone. You will get a message asking for your PIN.",
+            payPhone: "Phone number that pays",
+            payButton: function (a) { return "Pay " + a; },
+            paySending: "Sending…",
+            payWaiting: function (a) { return "Check your phone and enter your PIN to pay " + a + "."; },
+            payDone: function (a) { return "Paid. Thank you! We received " + a + "."; },
+            payFailed: "The payment did not go through. Check the number and your balance, then try again.",
+            paySlow: "Not received yet. If you entered your PIN, it will show here soon. If not, try again.",
+            payPhoneBad: "Write an MTN or Airtel number, like 078 123 4567.",
+            payAlready: "This booking is already paid.",
+            payTooMany: "Too many tries. Please wait a while, or use the details below.",
+            payError: "The payment could not start. Try again in a minute, or use the details below.",
+            orBelow: "Or pay with these details"
         },
         rw: {
             back: "Subira ku icumbi", backHome: "Subira kuri Zebra Domus",
@@ -81,7 +96,20 @@
             checkName: "Reba ko izina ari ryo, hanyuma wemeze ukoresheje PIN yawe.",
             bankRef: "Andika nimero yawe mu bisobanuro by'ihererekanya.",
             keep: "Bika SMS yo kwishyura na nimero yawe.",
-            copy: "Koporora", copied: "Byakoporowe"
+            copy: "Koporora", copied: "Byakoporowe",
+            payNowLead: "Ishyura nonaha ukoresheje telefone yawe. Uzabona ubutumwa bugusaba PIN yawe.",
+            payPhone: "Nimero ya telefone yishyura",
+            payButton: function (a) { return "Ishyura " + a; },
+            paySending: "Birimo koherezwa…",
+            payWaiting: function (a) { return "Reba kuri telefone yawe wandike PIN yawe kugira ngo wishyure " + a + "."; },
+            payDone: function (a) { return "Wishyuye. Murakoze! Twakiriye " + a + "."; },
+            payFailed: "Kwishyura ntibyakunze. Reba nimero n'amafaranga ufite, wongere ugerageze.",
+            paySlow: "Ntibiratugeraho. Niba wanditse PIN yawe, biragaragara hano vuba. Bitabaye ibyo, ongera ugerageze.",
+            payPhoneBad: "Andika nimero ya MTN cyangwa Airtel, nka 078 123 4567.",
+            payAlready: "Iyi rezervasiyo yamaze kwishyurwa.",
+            payTooMany: "Wagerageje inshuro nyinshi. Tegereza gato, cyangwa ukoreshe ibiri hepfo.",
+            payError: "Kwishyura ntibyatangiye. Ongera ugerageze nyuma y'umunota, cyangwa ukoreshe ibiri hepfo.",
+            orBelow: "Cyangwa wishyure ukoresheje ibi"
         },
         fr: {
             back: "Retour à l'auberge", backHome: "Retour à Zebra Domus",
@@ -115,7 +143,20 @@
             checkName: "Vérifiez le nom, puis confirmez avec votre code PIN.",
             bankRef: "Indiquez votre référence avec le virement.",
             keep: "Gardez le SMS de paiement et votre référence.",
-            copy: "Copier", copied: "Copié"
+            copy: "Copier", copied: "Copié",
+            payNowLead: "Payez maintenant depuis votre téléphone. Un message vous demandera votre code PIN.",
+            payPhone: "Numéro de téléphone qui paie",
+            payButton: function (a) { return "Payer " + a; },
+            paySending: "Envoi…",
+            payWaiting: function (a) { return "Regardez votre téléphone et saisissez votre code PIN pour payer " + a + "."; },
+            payDone: function (a) { return "Payé. Merci ! Nous avons reçu " + a + "."; },
+            payFailed: "Le paiement n'a pas abouti. Vérifiez le numéro et votre solde, puis réessayez.",
+            paySlow: "Pas encore reçu. Si vous avez saisi votre code PIN, cela s'affichera bientôt ici. Sinon, réessayez.",
+            payPhoneBad: "Saisissez un numéro MTN ou Airtel, par exemple 078 123 4567.",
+            payAlready: "Cette réservation est déjà payée.",
+            payTooMany: "Trop d'essais. Patientez un moment, ou utilisez les coordonnées ci-dessous.",
+            payError: "Le paiement n'a pas pu démarrer. Réessayez dans une minute, ou utilisez les coordonnées ci-dessous.",
+            orBelow: "Ou payez avec ces coordonnées"
         }
     };
 
@@ -438,6 +479,139 @@
 
     var lastPay = null;
 
+    /* ----- paying online (Paypack): the prompt on the guest's phone ----- */
+
+    var POLL_MS = 4000;
+    var SLOW_AFTER_MS = 3 * 60 * 1000;
+    var GIVE_UP_AFTER_MS = 10 * 60 * 1000;
+    var online = { status: "idle", phone: "", id: "", started: 0, timer: 0, problem: "" };
+
+    function rwandaPhone(value) {
+        var digits = String(value || "").replace(/[\s()-]/g, "");
+        if (digits.charAt(0) === "+") digits = digits.slice(1);
+        if (digits.indexOf("250") === 0) digits = "0" + digits.slice(3);
+        return /^07[2389]\d{7}$/.test(digits) ? digits : "";
+    }
+
+    function resetOnline() {
+        clearTimeout(online.timer);
+        var phoneField = byId("guestPhone");
+        online = { status: "idle", phone: phoneField ? phoneField.value.trim() : "", id: "", started: 0, timer: 0, problem: "" };
+    }
+
+    function payApi(method, path, body) {
+        return fetch(window.ZD_API + "/pay" + path, {
+            method: method,
+            headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
+            body: body ? JSON.stringify(body) : undefined
+        }).then(function (response) {
+            return response.json().catch(function () { return {}; }).then(function (data) {
+                if (!response.ok) { var error = new Error(data.message || "failed"); error.status = response.status; throw error; }
+                return data;
+            });
+        });
+    }
+
+    function setOnline(status, problem) {
+        online.status = status;
+        online.problem = problem || "";
+        if (status === "successful") renderPay(true);
+        else updateOnline();
+    }
+
+    function poll() {
+        clearTimeout(online.timer);
+        if (!lastPay || !online.id) return;
+        var waited = Date.now() - online.started;
+        if (waited > GIVE_UP_AFTER_MS) return;
+        payApi("GET", "/status/" + encodeURIComponent(online.id) + "?token=" + encodeURIComponent(lastPay.pay.payToken))
+            .then(function (data) {
+                var status = data.payment && data.payment.status;
+                if (status === "successful") return setOnline("successful");
+                if (status === "failed") return setOnline("failed");
+                if (waited > SLOW_AFTER_MS && online.status !== "slow") setOnline("slow");
+                online.timer = setTimeout(poll, online.status === "slow" ? 10000 : POLL_MS);
+            })
+            .catch(function () { online.timer = setTimeout(poll, 10000); });
+    }
+
+    function startOnline(event) {
+        event.preventDefault();
+        if (!lastPay || online.status === "sending" || online.status === "waiting") return;
+        var phone = rwandaPhone(online.phone);
+        if (!phone) {
+            setOnline("problem", "payPhoneBad");
+            var input = byId("payPhone");
+            if (input) input.focus();
+            return;
+        }
+        setOnline("sending");
+        payApi("POST", "/start", { reference: lastPay.booking.bookingReference, token: lastPay.pay.payToken, phone: phone })
+            .then(function (data) {
+                online.id = data.payment.id;
+                online.started = Date.now();
+                if (data.payment.status === "successful") return setOnline("successful");
+                setOnline("waiting");
+                online.timer = setTimeout(poll, POLL_MS);
+            })
+            .catch(function (error) {
+                var key = error.status === 400 ? "payPhoneBad" : error.status === 409 ? "payAlready" : error.status === 429 ? "payTooMany" : "payError";
+                setOnline("problem", key);
+            });
+    }
+
+    // the message under the button, and the button itself, follow the payment
+    function updateOnline() {
+        var t = tx();
+        var note = byId("payNowStatus");
+        var button = byId("payNowButton");
+        if (!note || !button || !lastPay) return;
+        var amount = money(lastPay.booking.totalPrice);
+        var busy = online.status === "sending" || online.status === "waiting";
+        button.disabled = busy;
+        button.setAttribute("aria-disabled", String(busy));
+        var text = online.status === "sending" ? t.paySending
+            : online.status === "waiting" ? t.payWaiting(amount)
+            : online.status === "failed" ? t.payFailed
+            : online.status === "slow" ? t.paySlow
+            : online.status === "problem" ? t[online.problem] || t.payError
+            : "";
+        note.textContent = text;
+        note.className = "pay-now-status" + (online.status === "waiting" || online.status === "sending" ? " is-waiting" : "") +
+            (online.status === "failed" || online.status === "problem" ? " is-problem" : "");
+    }
+
+    function onlineParts(t, amount) {
+        if (online.status === "successful") {
+            var done = el("p", "pay-done", t.payDone(amount));
+            done.id = "payNowDone";
+            done.tabIndex = -1;
+            return [done];
+        }
+        var input = el("input");
+        input.type = "tel";
+        input.id = "payPhone";
+        input.autocomplete = "tel";
+        input.inputMode = "tel";
+        input.maxLength = 16;
+        input.value = online.phone;
+        input.addEventListener("input", function () { online.phone = input.value; });
+        var label = el("label", null, t.payPhone);
+        label.htmlFor = "payPhone";
+        var button = el("button", "btn btn-primary pay-now-button", t.payButton(amount));
+        button.type = "submit";
+        button.id = "payNowButton";
+        var note = el("p", "pay-now-status");
+        note.id = "payNowStatus";
+        note.setAttribute("role", "status");
+        note.setAttribute("aria-live", "polite");
+        var form = el("form", "pay-now");
+        form.noValidate = true;
+        form.append(label, input, button, note);
+        form.addEventListener("submit", startOnline);
+        return [el("p", "pay-lead", t.payNowLead), form];
+    }
+
     /* "Dial {dial}." with the code as a link that opens the phone's dialer (# is %23 in a tel: link) */
     function dialStep(template, code) {
         var parts = template.split("{dial}");
@@ -482,7 +656,7 @@
         return list;
     }
 
-    function renderPay() {
+    function renderPay(justPaid) {
         var box = byId("howToPay");
         if (!box) return;
         var p = lastPay && lastPay.pay;
@@ -499,8 +673,13 @@
         parts[0].id = "howToPayTitle";
 
         var wallet = p.kind === "momo" ? p.momo : p.kind === "airtel" ? p.airtel : null;
-        if (wallet) {
-            parts.push(el("p", "pay-lead", p.kind === "momo" ? t.payMomo : t.payAirtel));
+        var payOnline = Boolean(p.online && p.payToken && (p.kind === "momo" || p.kind === "airtel"));
+        if (payOnline) parts = parts.concat(onlineParts(t, amount));
+        if (payOnline && online.status === "successful") {
+            // paid: nothing else to do
+        } else if (wallet) {
+            if (payOnline) parts.push(el("h4", "pay-or", t.orBelow));
+            else parts.push(el("p", "pay-lead", p.kind === "momo" ? t.payMomo : t.payAirtel));
             var facts = el("dl", "pay-facts");
             facts.append(
                 fact(p.kind === "momo" ? t.momoCode : t.airtelCode, wallet.code, { big: true, copy: wallet.code.replace(/\s/g, "") }),
@@ -529,19 +708,23 @@
                 parts.push(bank);
                 parts.push(el("p", "pay-keep", t.bankRef));
             }
-        } else {
+        } else if (!payOnline) {
             parts.push(el("p", "pay-lead", t.payLater));
         }
         box.replaceChildren.apply(box, parts);
         box.hidden = false;
+        if (payOnline) updateOnline();
+        if (justPaid && byId("payNowDone")) byId("payNowDone").focus();
     }
 
     window.ZDHowToPay = {
         show: function (booking, pay) {
+            resetOnline();
             lastPay = { booking: booking || {}, pay: pay || { kind: "unknown" } };
             renderPay();
         },
         hide: function () {
+            resetOnline();
             lastPay = null;
             renderPay();
         }

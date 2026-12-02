@@ -15,6 +15,8 @@ const {
 } = require("../utils/availability");
 const { makeLimit, filledTrap, phoneKey } = require("../utils/limits");
 const { currentDetails, howToPay } = require("../utils/paymentDetails");
+const paypack = require("../utils/paypack");
+const { hashToken } = require("./payRoutes");
 
 const MAX_NIGHTS = 60;
 
@@ -257,8 +259,12 @@ router.post("/", async (req, res) => {
     const bookingReference =
       "ZDI-" + crypto.randomBytes(4).toString("hex").toUpperCase();
 
+    // lets this guest (and only them) pay the booking online right after booking
+    const payToken = crypto.randomBytes(24).toString("base64url");
+
     const booking = await Booking.create({
       bookingReference,
+      payTokenHash: hashToken(payToken).toString("hex"),
       guestName,
       guestEmail,
       guestPhone,
@@ -295,6 +301,11 @@ router.post("/", async (req, res) => {
     } catch (error) {
       console.error("Payment details failed:", error.message); // the booking is saved; the guest is contacted
       payment = { kind: "unknown" };
+    }
+    // MTN MoMo and Airtel Money can be paid on the website when Paypack is set up
+    if (paypack.configured() && ["MTN Mobile Money", "Airtel Money"].includes(booking.paymentMethod)) {
+      payment.online = true;
+      payment.payToken = payToken;
     }
 
     return res.status(201).json({

@@ -12,6 +12,7 @@ const bookingRoutes = require("./routes/bookingRoutes");
 const availabilityRoutes = require("./routes/availabilityRoutes");
 const eventRoutes = require("./routes/eventRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const payRoutes = require("./routes/payRoutes");
 const { ensureOwnerFromEnv } = require("./utils/adminAuth");
 
 const app = express();
@@ -66,6 +67,9 @@ app.use(cors({
 }));
 
 
+// Paypack's message about a payment is signed over its exact bytes: read it raw, before express.json
+app.all("/api/pay/webhook", express.raw({ type: "*/*", limit: "20kb" }), payRoutes.webhook);
+
 app.use(express.json({ limit: "20kb" }));
 
 
@@ -74,6 +78,7 @@ app.use("/api/bookings", bookingRoutes);
 app.use("/api/availability", availabilityRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/pay", payRoutes.router);
 
 app.get("/api", (req, res) => {
   res.json({

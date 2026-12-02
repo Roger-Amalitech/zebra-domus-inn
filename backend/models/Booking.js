@@ -68,6 +68,11 @@ const bookingSchema = new mongoose.Schema(
       enum: ["pending", "confirmed", "cancelled"],
       default: "pending",
     },
+    // paying online: the booking reply gives the guest a secret; only its fingerprint is kept
+    payTokenHash: {
+      type: String,
+      select: false,
+    },
   },
   { timestamps: true }
 );

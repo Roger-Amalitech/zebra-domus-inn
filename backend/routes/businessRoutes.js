@@ -60,6 +60,7 @@ const { wholeNumberProblem } = require("../utils/units");
 const { phoneKey } = require("../utils/limits");
 const { METHODS, METHOD_NAMES, ACCOUNTS, accountOf, recordMoneyIn, voidMoneyIn } = require("../utils/money");
 const PaymentDetails = require("../models/PaymentDetails");
+const paypack = require("../utils/paypack");
 const { currentDetails, detailsForAdmin, readDetails } = require("../utils/paymentDetails");
 
 const router = express.Router();
@@ -644,7 +645,7 @@ router.put("/balances", requirePermission("money.view"), async (req, res) => {
 
 router.get("/payment-details", requirePermission("money.view"), async (req, res) => {
   try {
-    return res.json({ success: true, details: detailsForAdmin(await currentDetails()) });
+    return res.json({ success: true, details: detailsForAdmin(await currentDetails()), online: paypack.configured() });
   } catch (error) {
     return serverError(res, "Payment details failed", error);
   }

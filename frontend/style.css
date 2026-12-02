@@ -1270,6 +1270,98 @@ h3 {
     color: var(--muted);
 }
 
+/* paying online: the phone number and "Pay" */
+.pay-now {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 14px;
+}
+
+.pay-now label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.pay-now input {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--white);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+}
+
+.pay-now input:focus {
+    border-color: var(--ink);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.pay-now-button[disabled] {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.pay-now-status {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.pay-now-status:empty {
+    display: none;
+}
+
+.pay-now-status.is-waiting::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 8px;
+    border: 2px solid var(--line-strong);
+    border-top-color: var(--ink);
+    border-radius: 50%;
+    vertical-align: -1px;
+    animation: pay-spin 0.9s linear infinite;
+}
+
+.pay-now-status.is-problem {
+    font-weight: 600;
+}
+
+@keyframes pay-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pay-now-status.is-waiting::before { animation: none; }
+}
+
+.pay-done {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--white);
+    font-weight: 600;
+}
+
+.pay-done:focus {
+    outline: 3px solid var(--accent-ring);
+    outline-offset: 2px;
+}
+
+.pay-or {
+    margin: 2px 0 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    color: var(--muted);
+}
+
 /* 11. AMENITIES */
 .amenities {
     display: grid;

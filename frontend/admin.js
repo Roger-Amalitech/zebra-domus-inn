@@ -4384,7 +4384,11 @@
             return el("section", { className: "sheet-group", "aria-labelledby": id }, [el("h3", { className: "sheet-group-title", id: id, text: heading })].concat(children));
         }
         var dialHelp = "Optional. Only what MTN or Airtel gave you, exactly. On a phone, guests can tap it to dial.";
+        var onlineNote = data.online
+            ? el("p", { className: "sheet-note pay-online-on", text: "Paying on the website is on (Paypack): guests who chose MTN MoMo or Airtel Money get \"Pay now\", and the booking is marked paid by itself. These details are shown under it, for anyone who prefers to pay the usual way." })
+            : el("p", { className: "sheet-note", text: "Paying on the website is off. To turn it on, open a Paypack account and put its keys on Render (PAYPACK_CLIENT_ID, PAYPACK_CLIENT_SECRET, PAYPACK_WEBHOOK_SECRET)." });
         var fields = [
+            onlineNote,
             group("payMomoTitle", "MTN MoMo Pay", [
                 el("div", { className: "sheet-pair" }, [
                     sheetField("payMomoCode", "MoMo Pay code", [momoCode]),
