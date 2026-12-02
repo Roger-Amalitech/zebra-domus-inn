@@ -3746,6 +3746,12 @@
                 button("Set starting balances", "btn-primary", openBalancesForm)
             ]));
         }
+        if (!data.paymentDetailsSet) {
+            box.appendChild(el("div", { className: "biz-callout" }, [
+                el("p", { text: "Guests who book with MoMo, Airtel Money or a card are not told how to pay yet. Add the inn's MoMo Pay code, Airtel Money and bank account once, and they see them with the amount and their booking reference." }),
+                button("Add how guests pay", "btn-primary", openPaymentDetailsForm)
+            ]));
+        }
 
         box.appendChild(title("Right now"));
         var owed = moneyStat(data.debts.owed, "Customers owe", data.debts.count ? plural(data.debts.customers, "customer", "customers") + " · " + plural(data.debts.count, "debt", "debts") : "Nobody owes the inn money");
@@ -4127,6 +4133,7 @@
 
     $("addMoneyButton").addEventListener("click", function () { openMoneyInForm(); });
     $("balancesButton").addEventListener("click", function () { openBalancesForm(); });
+    $("payDetailsButton").addEventListener("click", function () { openPaymentDetailsForm(); });
 
     function moneyRow(m) {
         var active = m.status === "active";
@@ -4273,6 +4280,99 @@
         });
     }
 
+    /* How guests pay: the inn's MoMo Pay code, Airtel Money and bank account.
+       A guest sees them right after booking with MoMo, Airtel Money or a card,
+       with the amount and the booking reference. */
+    async function openPaymentDetailsForm() {
+        var data;
+        try {
+            data = await api("GET", "/admin/business/payment-details");
+        } catch (error) {
+            toast(error.message, true);
+            return;
+        }
+        var d = data.details;
+        function box(id, value, extra) {
+            return el("input", Object.assign({ id: id, type: "text", autocomplete: "off", value: value || "" }, extra || {}));
+        }
+        var number = { inputmode: "numeric", maxlength: "20" };
+        var dial = { inputmode: "tel", maxlength: "40", placeholder: "*182*…#", spellcheck: "false" };
+        var momoCode = box("payMomoCode", d.momo.code, Object.assign({ "data-autofocus": "true" }, number));
+        var momoName = box("payMomoName", d.momo.name, { maxlength: "60" });
+        var momoDial = box("payMomoDial", d.momo.shortcut, dial);
+        var airtelCode = box("payAirtelCode", d.airtel.code, Object.assign({ inputmode: "tel" }, { maxlength: "20" }));
+        var airtelName = box("payAirtelName", d.airtel.name, { maxlength: "60" });
+        var airtelDial = box("payAirtelDial", d.airtel.shortcut, dial);
+        var bankName = box("payBankName", d.bank.name, { maxlength: "60", placeholder: "For example: Bank of Kigali" });
+        var accountName = box("payAccountName", d.bank.accountName, { maxlength: "80" });
+        var accountNumber = box("payAccountNumber", d.bank.accountNumber, { inputmode: "numeric", maxlength: "30" });
+
+        function group(id, heading, children) {
+            return el("section", { className: "sheet-group", "aria-labelledby": id }, [el("h3", { className: "sheet-group-title", id: id, text: heading })].concat(children));
+        }
+        var dialHelp = "Optional. Only what MTN or Airtel gave you, exactly. On a phone, guests can tap it to dial.";
+        var fields = [
+            group("payMomoTitle", "MTN MoMo Pay", [
+                el("div", { className: "sheet-pair" }, [
+                    sheetField("payMomoCode", "MoMo Pay code", [momoCode]),
+                    sheetField("payMomoName", "Name guests will see", [momoName], "The name their phone shows before the PIN.")
+                ]),
+                sheetField("payMomoDial", "Number to dial", [momoDial], dialHelp)
+            ]),
+            group("payAirtelTitle", "Airtel Money", [
+                el("div", { className: "sheet-pair" }, [
+                    sheetField("payAirtelCode", "Airtel Money code or number", [airtelCode]),
+                    sheetField("payAirtelName", "Name guests will see", [airtelName])
+                ]),
+                sheetField("payAirtelDial", "Number to dial", [airtelDial], dialHelp)
+            ]),
+            group("payBankTitle", "Bank transfer (shown to guests who chose a card)", [
+                sheetField("payBankName", "Bank", [bankName]),
+                el("div", { className: "sheet-pair" }, [
+                    sheetField("payAccountName", "Name on the account", [accountName]),
+                    sheetField("payAccountNumber", "Account number", [accountNumber])
+                ])
+            ]),
+            el("p", { className: "sheet-note", text: "Leave a part empty if the inn does not use it: those guests are told the inn will contact them." +
+                (d.updatedByName ? " Last saved by " + d.updatedByName + " on " + longDay(String(d.updatedAt).slice(0, 10)) + ". The old details stay in the audit." : "") })
+        ];
+        openSheet({
+            kicker: "Money in",
+            title: "How guests pay",
+            sub: "Guests see these right after they book, with the amount and their booking reference. Mark the booking as paid when the money arrives.",
+            wide: true,
+            fields: fields,
+            submitText: "Save",
+            onSubmit: async function (ctx) {
+                var wallets = [
+                    { label: "MoMo Pay", code: momoCode, name: momoName, dial: momoDial },
+                    { label: "Airtel Money", code: airtelCode, name: airtelName, dial: airtelDial }
+                ];
+                for (var i = 0; i < wallets.length; i += 1) {
+                    var w = wallets[i];
+                    var any = w.code.value.trim() || w.name.value.trim() || w.dial.value.trim();
+                    if (!any) continue;
+                    if (!/^[0-9+ ]{3,20}$/.test(w.code.value.trim())) return ctx.problem(w.label + ": write the code or number (numbers only).", w.code);
+                    if (w.name.value.trim().length < 2) return ctx.problem(w.label + ": write the name guests will see on their phone.", w.name);
+                    var typed = w.dial.value.replace(/\s/g, "");
+                    if (typed && !/^\*[0-9*]{2,38}#$/.test(typed)) return ctx.problem(w.label + ": the number to dial starts with * and ends with #.", w.dial);
+                }
+                var bankAny = bankName.value.trim() || accountName.value.trim() || accountNumber.value.trim();
+                if (bankAny) {
+                    if (bankName.value.trim().length < 2) return ctx.problem("Bank: write the bank's name.", bankName);
+                    if (accountName.value.trim().length < 2) return ctx.problem("Bank: write the name on the account.", accountName);
+                    if (!/^[0-9 -]{5,30}$/.test(accountNumber.value.trim())) return ctx.problem("Bank: write the account number (numbers only).", accountNumber);
+                }
+                await api("PUT", "/admin/business/payment-details", {
+                    momo: { code: momoCode.value, name: momoName.value, shortcut: momoDial.value },
+                    airtel: { code: airtelCode.value, name: airtelName.value, shortcut: airtelDial.value },
+                    bank: { name: bankName.value, accountName: accountName.value, accountNumber: accountNumber.value }
+                });
+                await afterBizChange("Saved. Guests now see how to pay after they book.");
+            }
+        });
+    }
+
     /* ----- Shared small forms ----- */
 
     function openReasonForm(options) {
@@ -4352,25 +4452,62 @@
         return [["Rooms", r.income.rooms], ["Events", r.income.events], ["Sales", r.income.sales], ["Other money in", r.income.other]];
     }
 
+    // what the money went on: the stock costs, then each kind of expense
+    function costBars(r) {
+        var rows = [
+            { label: "Items sold (their cost)", value: r.costs.sold },
+            { label: "Stock used", value: r.costs.used },
+            { label: "Thrown away or missing", value: r.costs.writtenOff + r.costs.countDifferences },
+            { label: "Credit sales forgiven", value: r.costs.forgiven }
+        ];
+        Object.keys(r.expensesByCategory).forEach(function (c) { rows.push({ label: c, value: r.expensesByCategory[c] }); });
+        return rows;
+    }
+
+    // leave out the empty months before the money records start (keep at least the last two)
+    function monthsFromFirst(months) {
+        var first = months.findIndex(function (m) { return m.income || m.costs; });
+        if (first < 0) first = months.length - 2;
+        return months.slice(Math.max(0, Math.min(first, months.length - 2)));
+    }
+
     async function loadBizReport(quiet) {
         var box = $("bizReport");
+        var more = $("bizReportMore");
         if (!quiet) placeholder(box, "Adding up the period…");
         var request = ++biz.request;
         var r = await api("GET", "/admin/business/report?" + periodQuery("report"));
         if (request !== biz.request) return;
         biz.report = r;
         box.textContent = "";
+        more.textContent = "";
 
+        // at a glance
         box.appendChild(el("h2", { className: "section-title" }, [
-            document.createTextNode("Profit or loss"),
+            document.createTextNode(r.profit < 0 ? "Loss" : "Profit"),
             el("span", { className: "audit-range", text: periodWords(r) })
         ]));
+        var change = changeShort(r.profit, r.before.profit);
         box.appendChild(el("div", { className: "stats money-stats biz-stats" }, [
-            moneyStat(r.income.total, "Income", "Rooms, events, sales and other"),
-            moneyStat(r.costs.total, "Costs", "Stock used or sold, expenses"),
-            profitStat(r.profit, "Profit", r.income.total ? Math.round(r.profit / r.income.total * 100) + "% of income" : "No income yet")
+            moneyStat(r.income.total, "Money earned", changeShort(r.income.total, r.before.income) ? changeShort(r.income.total, r.before.income) + " vs the period before" : "Rooms, events, sales"),
+            moneyStat(r.costs.total, "Costs", changeShort(r.costs.total, r.before.costs) ? changeShort(r.costs.total, r.before.costs) + " vs the period before" : "Stock and expenses"),
+            profitStat(r.profit, "Profit", change && r.before.profit > 0 && r.profit >= 0 ? change + " vs the period before" : "Earned less costs")
+        ]));
+        box.appendChild(chartPair(
+            barList("Money came from", incomeLines(r).map(function (l) { return { label: l[0], value: l[1] }; }), { empty: "No money earned yet." }),
+            barList("Money went on", costBars(r), { empty: "No costs yet." })
+        ));
+        box.appendChild(chartPair(
+            monthsAroundZero("Profit each month", monthsFromFirst(r.months || []).map(function (m) { return { month: m.month, value: m.profit, soFar: m.soFar }; })),
+            barList("Money in each account", r.balances.accounts.map(function (a) { return { label: ACCOUNT_NAMES[a.account], value: a.balance }; }),
+                { keepOrder: true, empty: r.openingSet ? "Nothing in the accounts." : "Set the starting balances (Money in)." })
+        ));
+        box.appendChild(el("div", { className: "stats money-stats biz-stats is-two" }, [
+            moneyStat(r.debts.owed, "Customers owe", r.debts.count ? plural(r.debts.customers, "customer", "customers") : "Nobody"),
+            moneyStat(r.stockValue, "Stock in the store", "Now")
         ]));
 
+        box = more; // every figure, behind "See all the figures"
         var rows = [[{ text: "Income", className: "is-strong" }, ""]]
             .concat(incomeLines(r).map(function (l) { return ["   " + l[0], num(l[1])]; }))
             .concat([[{ text: "= Total income", className: "is-strong" }, { text: num(r.income.total), className: "is-strong" }], [{ text: "Costs", className: "is-strong" }, ""]])
@@ -4378,11 +4515,10 @@
             .concat([[{ text: "= Total costs", className: "is-strong" }, { text: num(r.costs.total), className: "is-strong" }]]);
         box.appendChild(dataTable("Profit and loss", [{ head: "Income and costs", left: true }, { head: "RWF" }], rows,
             [r.profit < 0 ? "= Loss" : "= Profit", signedMoney(r.profit).replace("RWF ", "")], "statement"));
-        box.appendChild(note("Income counts rooms and events when they are paid, and sales when they are made (on credit too). " +
-            "Purchases are not a cost when bought: the stock is still the inn's until it is used or sold. Values use each item's price paid."));
+        box.appendChild(note("Rooms and events count when paid, sales when made. Stock counts as a cost when used or sold."));
 
         var b = r.before;
-        box.appendChild(dataTable("Compared with the period before (" + rangeText(b.from, b.to) + ")",
+        box.appendChild(dataTable("Compared with " + rangeText(b.from, b.to),
             [{ head: "Measure", left: true }, { head: "This period" }, { head: "Period before" }, { head: "Change" }], [
                 ["Income", formatRwf(r.income.total), formatRwf(b.income), changeText(r.income.total, b.income)],
                 ["Costs", formatRwf(r.costs.total), formatRwf(b.costs), changeText(r.costs.total, b.costs)],
@@ -4392,32 +4528,22 @@
             ], null, "compare stack"));
 
         var cats = Object.keys(r.expensesByCategory).sort(function (x, y) { return r.expensesByCategory[y] - r.expensesByCategory[x]; });
-        box.appendChild(title("Expenses"));
         if (cats.length) {
-            box.appendChild(dataTable("Expenses by what they were for", [{ head: "What for", left: true }, { head: "Money" }],
+            box.appendChild(dataTable("Expenses", [{ head: "What for", left: true }, { head: "Money" }],
                 cats.map(function (c) { return [c, formatRwf(r.expensesByCategory[c])]; }), ["Total", formatRwf(r.costs.expenses)], "stack"));
-        } else {
-            box.appendChild(emptyNote("No expenses in this period."));
         }
 
-        box.appendChild(title("Money in and out"));
-        box.appendChild(dataTable("Money in and out, by account", [{ head: "Account", left: true }, { head: "Money in" }, { head: "Money out" }, { head: "Difference" }],
+        box.appendChild(dataTable("Money in and out", [{ head: "Account", left: true }, { head: "In" }, { head: "Out" }, { head: "Difference" }],
             ACCOUNT_LIST.map(function (a) {
                 return [ACCOUNT_NAMES[a], formatRwf(r.moneyIn.byAccount[a]), formatRwf(r.moneyOut.byAccount[a]), signedMoney(r.moneyIn.byAccount[a] - r.moneyOut.byAccount[a])];
             }), ["Total", formatRwf(r.moneyIn.total), formatRwf(r.moneyOut.total), signedMoney(r.moneyIn.total - r.moneyOut.total)], "stack"));
-        box.appendChild(note("Money out is expenses " + formatRwf(r.moneyOut.expenses) + " and purchases " + formatRwf(r.moneyOut.purchases) + ". Card payments land in the bank."));
+        box.appendChild(note("Money out: expenses " + formatRwf(r.moneyOut.expenses) + ", purchases " + formatRwf(r.moneyOut.purchases) + "."));
 
         var bal = r.balances;
-        box.appendChild(dataTable("Balances at the end of " + longDay(r.to), [{ head: "Account", left: true }, { head: bal.since ? "Start (" + longDay(bal.since) + ")" : "Start" }, { head: "Money in" }, { head: "Money out" }, { head: "Balance" }],
+        box.appendChild(dataTable("Balances on " + longDay(r.to), [{ head: "Account", left: true }, { head: bal.since ? "Start (" + longDay(bal.since) + ")" : "Start" }, { head: "In" }, { head: "Out" }, { head: "Balance" }],
             bal.accounts.map(function (a) { return [ACCOUNT_NAMES[a.account], formatRwf(a.start), formatRwf(a.moneyIn), formatRwf(a.moneyOut), { text: signedMoney(a.balance), className: a.balance < 0 ? "is-strong" : null }]; }),
             ["All accounts", formatRwf(sumOf(bal.accounts, "start")), formatRwf(sumOf(bal.accounts, "moneyIn")), formatRwf(sumOf(bal.accounts, "moneyOut")), signedMoney(bal.total)], "stack"));
-        if (!r.openingSet) box.appendChild(note("No starting balances yet: the balances start from 0. Set them under Money in, Starting balances."));
-
-        box.appendChild(title("Right now"));
-        box.appendChild(el("div", { className: "stats money-stats biz-stats is-two" }, [
-            moneyStat(r.debts.owed, "Customers owe", r.debts.count ? plural(r.debts.customers, "customer", "customers") : "Nobody"),
-            moneyStat(r.stockValue, "Stock in the store", "At the last price paid")
-        ]));
+        if (!r.openingSet) box.appendChild(note("No starting balances yet: set them under Money in."));
     }
 
     function sumOf(list, key) {
@@ -4429,7 +4555,8 @@
         var old = $("printReport");
         if (old) old.remove();
         if (!r) return null;
-        var copy = $("bizReport").cloneNode(true);
+        var copy = el("div", {}, [$("bizReport").cloneNode(true), $("bizMore").cloneNode(true)]);
+        openAllFigures(copy);
         copy.querySelectorAll("[id]").forEach(function (n) { n.removeAttribute("id"); });
         copy.querySelectorAll("[tabindex]").forEach(function (n) { n.removeAttribute("tabindex"); });
         copy.className = "pr-body";
@@ -6347,24 +6474,131 @@
     function title(text) { return el("h2", { className: "section-title", text: text }); }
     function emptyNote(text) { return el("p", { className: "empty", text: text }); }
 
+    /* ----- Charts: few words, one colour, the amount written next to each bar ----- */
+
+    // "+12%", "−5%" or "" (nothing to compare with)
+    function changeShort(now, before) {
+        if (!before || !Math.round(before)) return "";
+        var pct = Math.round((now - before) / Math.abs(before) * 100);
+        return (pct > 0 ? "+" : pct < 0 ? "−" : "") + Math.abs(pct) + "%";
+    }
+
+    /* A ranked bar list: one line per thing, biggest first, the amount written at the end.
+       rows: [{ label, value }]. A negative amount (an account below zero) is red, with a minus sign. */
+    function barList(titleText, rows, options) {
+        options = options || {};
+        var shown = rows.filter(function (r) { return Math.round(r.value || 0) !== 0; });
+        if (!options.keepOrder) shown.sort(function (a, b) { return Math.abs(b.value) - Math.abs(a.value); });
+        var max = Math.max.apply(null, shown.map(function (r) { return Math.abs(r.value); }).concat([1]));
+        var total = shown.reduce(function (t, r) { return t + r.value; }, 0);
+
+        var figure = el("figure", { className: "bar-list" }, [
+            el("figcaption", { className: "mm-chart-title" }, [
+                el("strong", { text: titleText }),
+                el("span", { text: options.total === false || !shown.length ? "RWF" : formatRwf(total) })
+            ])
+        ]);
+        if (!shown.length) {
+            figure.appendChild(el("p", { className: "bar-empty", text: options.empty || "Nothing in this period." }));
+            return figure;
+        }
+        figure.appendChild(el("ul", {}, shown.map(function (r) {
+            var bar = el("span", { className: "bar-fill" + (r.value < 0 ? " is-negative" : "") });
+            bar.style.width = Math.max(1, Math.round(Math.abs(r.value) / max * 100)) + "%";
+            return el("li", {}, [
+                el("span", { className: "bar-label", text: r.label }),
+                el("span", { className: "bar-track", "aria-hidden": "true" }, [bar]),
+                el("span", { className: "bar-value" + (r.value < 0 ? " is-negative" : ""), text: (r.value < 0 ? "−" : "") + num(Math.abs(r.value)) })
+            ]);
+        })));
+        return figure;
+    }
+
+    /* One column per month around a zero line: a profit goes up (ink), a loss goes down
+       (red, with a minus sign). This month (so far) is striped. Amounts on the last two
+       months; every month on hover and for screen readers. rows: [{ month, value, soFar }] */
+    function monthsAroundZero(titleText, rows) {
+        var up = Math.max.apply(null, rows.map(function (r) { return Math.max(r.value, 0); }).concat([0]));
+        var down = Math.max.apply(null, rows.map(function (r) { return Math.max(-r.value, 0); }).concat([0]));
+        if (!up && !down) up = 1;
+        var upShare = up / (up + down);
+
+        var plot = el("div", {
+            className: "mm-plot mz-plot",
+            role: "img",
+            "aria-label": titleText + ": " + rows.map(function (r) {
+                return shortMonth(r.month) + (r.soFar ? " so far" : "") + (r.value < 0 ? " loss " : " ") + rwf(Math.abs(r.value));
+            }).join(", ")
+        });
+        var axis = el("div", { className: "mm-axis", "aria-hidden": "true" });
+
+        rows.forEach(function (r, i) {
+            var labelled = i >= rows.length - 2;
+            var bar = el("span", { className: "mm-bar" + (r.value < 0 ? " is-negative" : "") + (r.soFar ? " is-so-far" : "") });
+            var scale = r.value >= 0 ? up : down;
+            bar.style.height = (r.value ? Math.max(3, Math.round(Math.abs(r.value) / scale * 100)) : 0) + "%";
+            var valueText = el("span", { className: "mm-value" + (r.value < 0 ? " is-negative" : ""), text: (r.value < 0 ? "−" : "") + num(Math.abs(r.value)) });
+            var top = el("div", { className: "mz-half mz-up" }, r.value >= 0 ? [labelled ? valueText : null, bar] : []);
+            var bottom = el("div", { className: "mz-half mz-down" }, r.value < 0 ? [bar, labelled ? valueText : null] : []);
+            top.style.height = Math.round(upShare * 100) + "%";
+            bottom.style.height = Math.round((1 - upShare) * 100) + "%";
+            plot.appendChild(el("div", { className: "mm-col mz-col" }, [
+                top, bottom,
+                el("span", { className: "mm-tip", "aria-hidden": "true", text: monthOnly(r.month) + (r.soFar ? " so far" : "") + ": " + (r.value < 0 ? "loss of " : "") + rwf(Math.abs(r.value)) })
+            ]));
+            axis.appendChild(el("span", { text: shortMonth(r.month) + (r.soFar ? " (so far)" : "") }));
+        });
+
+        return el("figure", { className: "mm-chart" }, [
+            el("figcaption", { className: "mm-chart-title" }, [el("strong", { text: titleText }), el("span", { text: "RWF" })]),
+            plot,
+            axis
+        ]);
+    }
+
+    function chartPair(a, b) {
+        return el("div", { className: "chart-pair" }, [a, b]);
+    }
+
     /* ----- the owner's summary ----- */
 
-    function renderSummary(data) {
+    function renderSummary(data, months) {
         var box = $("reportSummary");
+        var more = $("reportSummaryMore");
         box.textContent = "";
+        more.textContent = "";
         if (!data.totals) return;
 
         var t = data.totals;
         var bought = boughtTotal(data);
         var perNight = data.roomNights ? t.used / data.roomNights : null;
 
+        // at a glance: four figures and two charts. For this month, each figure says how it
+        // compares with the same days of last month.
+        var same = months && months.sameDays && data.from === months.thisMonth + "-01" && data.to === months.sameDays.thisMonth.to ? months.sameDays : null;
+        var versus = function (key, fallback) {
+            if (!same) return fallback;
+            var change = changeShort(same.thisMonth[key], same.lastMonth[key]);
+            return change ? change + " vs " + monthOnly(months.lastMonth).slice(0, 3) + " (same days)" : fallback;
+        };
+        box.appendChild(title("At a glance"));
+        box.appendChild(el("div", { className: "stats money-stats biz-stats is-four" }, [
+            moneyStat(bought, "Bought", versus("bought", "Paid to suppliers")),
+            moneyStat(t.used, "Used or sold", versus("used", "Out of the store")),
+            moneyStat(t.writtenOff, "Thrown away", versus("writtenOff", "Expired, damaged, lost")),
+            moneyStat(t.remaining, "In the store now", Math.round(t.corrections) ? "Counts: " + signedRwf(t.corrections) : "At the last price paid")
+        ]));
+        box.appendChild(chartPair(
+            barList("Where the stock went", (data.departments || []).filter(function (d) { return d.value; }).map(function (d) {
+                return { label: d.department, value: d.value };
+            }).concat(t.writtenOff ? [{ label: "Thrown away", value: t.writtenOff }] : []), { empty: "Nothing left the store." }),
+            barList("What was bought", (data.spent || []).map(function (r) { return { label: r.category, value: r.spent }; }), { empty: "Nothing was bought." })
+        ));
+
+        box = more; // every other figure goes behind "See all the figures"
         box.appendChild(title("Summary"));
         box.appendChild(el("div", { className: "stats money-stats" }, [
-            moneyStat(bought, "Paid to suppliers", "Purchases recorded"),
-            moneyStat(t.used, "Stock used", "Issued to departments or sold"),
-            moneyStat(t.writtenOff, "Written off", "Expired, damaged or lost"),
             moneyStat(t.corrections, "Count differences", t.corrections < 0 ? "Missing at counts" : t.corrections > 0 ? "Found at counts" : "Counts matched the record", true),
-            moneyStat(t.remaining, "Value in store", "At the end of the period"),
             moneyStat(perNight, "Used per room-night", data.roomNights ? plural(data.roomNights, "room-night sold", "room-nights sold") : "No confirmed room-nights")
         ]));
 
@@ -6386,8 +6620,7 @@
             className: "report-check" + (Math.abs(off) <= 1 ? " is-ok" : " is-off"),
             text: Math.abs(off) <= 1 ? "✓ The figures add up." : "The figures are " + rwf(Math.abs(off)) + " apart. Check the stock history for this period."
         }));
-        box.appendChild(note("All values use each item's last price paid. \"Received\" is purchases checked in plus starting stock. " +
-            "\"Paid to suppliers\" counts purchases on the day they were bought, even before they are checked in."));
+        box.appendChild(note("Values use each item's last price paid."));
 
         // the period just before
         var p = data.previous;
@@ -6510,12 +6743,30 @@
     function renderReorder(data, prices) {
         var box = $("reorderReport");
         box.textContent = "";
-        box.appendChild(title("Running low: what to buy"));
+        $("reorderMore").textContent = "";
+        box.appendChild(title("What to buy"));
 
         if (!data.reorder || !data.reorder.length) {
             box.appendChild(emptyNote("Nothing is running low right now."));
             return;
         }
+
+        // at a glance: the item, what is left, what to buy (and its cost)
+        var quick = [{ head: "Item", left: true }, { head: "Left" }, { head: "Buy" }];
+        if (prices) quick.push({ head: "Cost" });
+        var quickCost = 0;
+        box.appendChild(dataTable("Running low today", quick, data.reorder.map(function (r) {
+            var line = [r.name, { text: amountText(r.quantity, r.unit), className: r.quantity <= 0 ? "is-low" : null },
+                { text: r.buy ? amountText(r.buy, r.unit) : "—", className: "is-strong" }];
+            if (prices) {
+                quickCost += r.buy ? r.cost || 0 : 0;
+                line.push(r.buy ? num(r.cost) : "—");
+            }
+            return line;
+        }), prices ? ["Total", "", "", num(quickCost)] : null, "reorder-quick stack"));
+
+        box = $("reorderMore");
+        box.appendChild(title("Running low: the details"));
 
         var cols = [{ head: "Item", left: true }, { head: "In stock" }, { head: "Warn at" }, { head: "Used in last " + data.reorderDays + " days" },
             { head: "On its way" }, { head: "Suggested to buy" }];
@@ -6743,7 +6994,9 @@
 
     function renderMonths(data) {
         var box = $("monthReport");
+        var more = $("monthMore");
         box.textContent = "";
+        more.textContent = "";
         if (!data) return;
 
         var rows = monthsWithData(data);
@@ -6753,6 +7006,21 @@
         var nowName = monthOnly(data.thisMonth);
         var beforeName = monthOnly(data.lastMonth);
 
+        // at a glance: the last months in two charts (the cards above compare this month with last month)
+        box.appendChild(title("Month by month"));
+        box.appendChild(el("div", { className: "mm-charts" }, [
+            monthChart("Bought each month", rows, function (m) { return m.bought; }),
+            monthChart("Used or sold each month", rows, function (m) { return m.used; })
+        ]));
+        var rises = (data.prices || []).filter(function (p) { return p.before !== null && p.now !== null && p.now > p.before; });
+        if (rises.length) {
+            box.appendChild(dataTable("Prices that went up since " + beforeName,
+                [{ head: "Item", left: true }, { head: beforeName.slice(0, 3) }, { head: nowName.slice(0, 3) }, { head: "Up" }],
+                rises.map(function (p) { return [p.itemName, num(p.before), num(p.now), { text: changeShort(p.now, p.before), className: "is-strong" }]; }),
+                null, "price-rises"));
+        }
+
+        box = more; // the tables behind "See all the figures"
         box.appendChild(title("This month and last month"));
 
         // this month so far against the same days of last month
@@ -6779,16 +7047,8 @@
             ], null, "compare stack"));
 
         if (now.soFar) {
-            box.appendChild(note("Same days, so the two months compare fairly. " + monthName(data.lastMonth) + " as a whole month: " +
-                rwf(before.bought) + " paid to suppliers, " + rwf(before.used) + " of stock used, " + rwf(before.writtenOff) + " written off."));
+            box.appendChild(note(monthName(data.lastMonth) + " in full: " + rwf(before.bought) + " bought, " + rwf(before.used) + " used, " + rwf(before.writtenOff) + " thrown away."));
         }
-
-        // the last 6 months
-        box.appendChild(title("Month by month"));
-        box.appendChild(el("div", { className: "mm-charts" }, [
-            monthChart("Paid to suppliers", rows, function (m) { return m.bought; }),
-            monthChart("Stock used", rows, function (m) { return m.used; })
-        ]));
 
         box.appendChild(dataTable("Each month (" + monthName(rows[0].month) + " to " + monthName(data.thisMonth) + ")",
             [{ head: "Month", left: true }, { head: "Paid to suppliers" }, { head: "Stock used" }, { head: "Written off" },
@@ -6825,7 +7085,7 @@
                         p.before === null || p.now === null ? "—" : { text: changeText(p.now, p.before), className: p.now > p.before ? "is-strong" : null }
                     ];
                 }), null, "price-list stack"));
-            box.appendChild(note("The average price paid in each month's purchases. A rise shows in bold."));
+            box.appendChild(note("Average price paid in each month."));
         } else {
             box.appendChild(emptyNote("No purchases in " + beforeName + " or " + nowName + " yet, so there are no prices to compare."));
         }
@@ -6833,6 +7093,11 @@
 
     async function loadReport() {
         if (!stock.reportFrom) setPeriod("month");
+        // staff without money figures see the stock table straight away
+        if (!can("stock.prices") && !stock.reportOpened) {
+            $("reportMore").open = true;
+            stock.reportOpened = true;
+        }
 
         $("reportRange").textContent = "Loading…";
 
@@ -6850,7 +7115,7 @@
         $("reportRange").textContent = rangeText(data.from, data.to) + " · " + plural(data.days, "day", "days") + " · " +
             plural(data.rows.length, "item", "items");
 
-        renderSummary(data);
+        renderSummary(data, stock.months);
         renderMonths(stock.months);
         renderStockTables(data, prices);
         showReportView();
@@ -6861,6 +7126,12 @@
     }
 
     /* ----- print, or save as PDF from the print window ----- */
+
+    // a printed report shows every figure: the "See all the figures" part opens, without its button
+    function openAllFigures(copy) {
+        copy.querySelectorAll("details").forEach(function (d) { d.open = true; });
+        copy.querySelectorAll("summary").forEach(function (n) { n.remove(); });
+    }
 
     function signBox(label) {
         return el("div", { className: "pr-sign-box" }, [
@@ -6884,6 +7155,7 @@
             copy.querySelectorAll("#reportMoneyWrap, .print-sub").forEach(function (n) { n.remove(); });
         }
         copy.querySelectorAll("[hidden]").forEach(function (n) { n.hidden = false; });
+        openAllFigures(copy);
         copy.querySelectorAll("[id]").forEach(function (n) { n.removeAttribute("id"); });
         copy.querySelectorAll("[tabindex]").forEach(function (n) { n.removeAttribute("tabindex"); });
         copy.removeAttribute("id");

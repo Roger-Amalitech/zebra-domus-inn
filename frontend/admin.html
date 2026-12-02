@@ -316,6 +316,7 @@
                 <div class="event-toolbar">
                     <p class="count" id="moneyCount" aria-live="polite"></p>
                     <div class="event-toolbar-buttons">
+                        <button type="button" class="btn btn-ghost btn-small" id="payDetailsButton">How guests pay</button>
                         <button type="button" class="btn btn-ghost btn-small" id="balancesButton">Starting balances</button>
                         <button type="button" class="btn btn-primary btn-small" id="addMoneyButton">+ Other money in</button>
                     </div>
@@ -378,6 +379,10 @@
                     <button type="button" class="btn btn-primary btn-small" id="bizDownload">Download Excel</button>
                 </div>
                 <div id="bizReport"></div>
+                <details class="more-figures" id="bizMore">
+                    <summary>See all the figures</summary>
+                    <div id="bizReportMore"></div>
+                </details>
             </div>
         </section>
 
@@ -533,30 +538,34 @@
                 </div>
                 <p class="count" id="reportRange" aria-live="polite"></p>
 
-                <!-- the owner's summary: key figures, how the value adds up, the period before -->
+                <!-- At a glance (owner): a few figures and charts, then what to buy. -->
                 <div id="reportSummary"></div>
-
-                <!-- the owner's month by month: this month against last month, the last 6 months, prices paid -->
                 <div id="monthReport"></div>
-
-                <h2 class="section-title" id="reportStockTitle">Stock in this period</h2>
-                <div class="segmented report-view" id="reportView" role="group" aria-label="Show the stock as" hidden>
-                    <button type="button" data-report-view="qty" aria-pressed="true">Quantities</button>
-                    <button type="button" data-report-view="money" aria-pressed="false">Money (RWF)</button>
-                </div>
-                <h3 class="print-only print-sub">Quantities</h3>
-                <div class="grid-wrap report-wrap" id="reportQtyWrap" tabindex="0" role="region" aria-label="Stock quantities for the period">
-                    <table class="report-table" id="reportTable"></table>
-                </div>
-                <h3 class="print-only print-sub">Money (RWF, at the last price paid)</h3>
-                <div class="grid-wrap report-wrap" id="reportMoneyWrap" tabindex="0" role="region" aria-label="Stock value for the period" hidden>
-                    <table class="report-table" id="reportMoneyTable"></table>
-                </div>
-
                 <div class="report-block" id="reorderReport"></div>
-                <div class="report-block" id="lossReport"></div>
-                <div class="report-block" id="countReport"></div>
-                <div id="moneyReport"></div>
+
+                <!-- Every figure, behind one button (open for staff without money figures; printed open) -->
+                <details class="more-figures" id="reportMore">
+                    <summary>See all the figures</summary>
+                    <div id="reportSummaryMore"></div>
+                    <div id="monthMore"></div>
+                    <h2 class="section-title" id="reportStockTitle">Stock in this period</h2>
+                    <div class="segmented report-view" id="reportView" role="group" aria-label="Show the stock as" hidden>
+                        <button type="button" data-report-view="qty" aria-pressed="true">Quantities</button>
+                        <button type="button" data-report-view="money" aria-pressed="false">Money (RWF)</button>
+                    </div>
+                    <h3 class="print-only print-sub">Quantities</h3>
+                    <div class="grid-wrap report-wrap" id="reportQtyWrap" tabindex="0" role="region" aria-label="Stock quantities for the period">
+                        <table class="report-table" id="reportTable"></table>
+                    </div>
+                    <h3 class="print-only print-sub">Money (RWF, at the last price paid)</h3>
+                    <div class="grid-wrap report-wrap" id="reportMoneyWrap" tabindex="0" role="region" aria-label="Stock value for the period" hidden>
+                        <table class="report-table" id="reportMoneyTable"></table>
+                    </div>
+                    <div class="report-block" id="reorderMore"></div>
+                    <div class="report-block" id="lossReport"></div>
+                    <div class="report-block" id="countReport"></div>
+                    <div id="moneyReport"></div>
+                </details>
             </div>
 
             <!-- Audit (owner) -->

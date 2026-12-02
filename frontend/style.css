@@ -1169,6 +1169,107 @@ h3 {
     text-align: right;
 }
 
+/* How to pay, after booking */
+.pay-how {
+    width: 100%;
+    margin: 4px 0 8px;
+    padding: 16px;
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius);
+    text-align: left;
+}
+
+.pay-how h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+}
+
+.pay-lead {
+    margin: 0 0 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.pay-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0 0 14px;
+    font-size: 14px;
+}
+
+.pay-facts div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.pay-facts dt {
+    color: var(--muted);
+}
+
+.pay-facts dd {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.pay-code {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.pay-copy {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--white);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pay-copy:focus-visible,
+.pay-dial:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.pay-steps {
+    margin: 0 0 12px;
+    padding: 12px 0 0 20px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.pay-dial {
+    color: var(--ink);
+    font-weight: 700;
+    text-underline-offset: 3px;
+}
+
+.pay-keep {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+}
+
 /* 11. AMENITIES */
 .amenities {
     display: grid;

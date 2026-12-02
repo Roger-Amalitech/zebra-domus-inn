@@ -25,8 +25,13 @@
    GET   /balances              starting balances and what each account holds now           (money.view)
    PUT   /balances              { day, cash, momo, airtel, bank }  the starting balances    (money.view)
 
+   GET   /payment-details       how guests pay: MoMo Pay code, Airtel Money, bank           (money.view)
+   PUT   /payment-details       { momo: { code, name, shortcut? }, airtel: {…}, bank: { name, accountName, accountNumber } }
+                                shown to a guest after they book with MoMo, Airtel or a card (money.view)
+
    GET   /overview              today and this month, balances, debts, stock value          (money.view)
-   GET   /report                ?from &to  profit or loss, money in and out, balances       (money.view)
+   GET   /report                ?from &to  profit or loss, money in and out, balances,
+                                and profit for each of the last 6 months                    (money.view)
 
    Profit or loss:
      income = rooms and events paid + sales made + other money in
@@ -54,6 +59,8 @@ const { MAX_AMOUNT, round, amount, money, text, qtyText, nextRef, changeStock } 
 const { wholeNumberProblem } = require("../utils/units");
 const { phoneKey } = require("../utils/limits");
 const { METHODS, METHOD_NAMES, ACCOUNTS, accountOf, recordMoneyIn, voidMoneyIn } = require("../utils/money");
+const PaymentDetails = require("../models/PaymentDetails");
+const { currentDetails, detailsForAdmin, readDetails } = require("../utils/paymentDetails");
 
 const router = express.Router();
 
@@ -633,6 +640,35 @@ router.put("/balances", requirePermission("money.view"), async (req, res) => {
   }
 });
 
+/* ---------- How guests pay (shown to them after booking) ---------- */
+
+router.get("/payment-details", requirePermission("money.view"), async (req, res) => {
+  try {
+    return res.json({ success: true, details: detailsForAdmin(await currentDetails()) });
+  } catch (error) {
+    return serverError(res, "Payment details failed", error);
+  }
+});
+
+router.put("/payment-details", requirePermission("money.view"), async (req, res) => {
+  try {
+    const read = readDetails(req.body || {});
+    if (read.error) return bad(res, read.error);
+    const v = read.values;
+    const saved = await PaymentDetails.create({ ...v, updatedByName: req.admin.name });
+
+    const words = [
+      v.momo.code ? `MoMo Pay ${v.momo.code} (${v.momo.name})` : "no MoMo Pay",
+      v.airtel.code ? `Airtel Money ${v.airtel.code} (${v.airtel.name})` : "no Airtel Money",
+      v.bank.accountNumber ? `bank ${v.bank.name} ${v.bank.accountNumber}` : "no bank account",
+    ];
+    await audit(req.admin, "money", `Changed how guests pay: ${words.join(", ")}`);
+    return res.json({ success: true, details: detailsForAdmin(saved.toObject()) });
+  } catch (error) {
+    return serverError(res, "Saving payment details failed", error);
+  }
+});
+
 /* ---------- Profit or loss for a period ---------- */
 
 async function figuresFor(fromText, toText) {
@@ -725,13 +761,30 @@ router.get("/report", requirePermission("money.view"), async (req, res) => {
     const beforeTo = toDay(addDays(p.from, -1));
     const beforeFrom = toDay(addDays(p.from, -length));
 
+    // the last 6 calendar months, for the "profit each month" chart (this month so far)
+    const today = innToday();
+    const monthStarts = [];
+    for (let back = 5; back >= 0; back -= 1) {
+      const d = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+      d.setUTCMonth(d.getUTCMonth() - back);
+      monthStarts.push(toDay(d));
+    }
+    const monthEnd = (start) => {
+      const d = new Date(`${start}T00:00:00Z`);
+      d.setUTCMonth(d.getUTCMonth() + 1);
+      d.setUTCDate(0);
+      const end = toDay(d);
+      return end > today ? today : end;
+    };
+
     const opening = await latestOpening();
-    const [figures, before, balances, debts, stockValue] = await Promise.all([
+    const [figures, before, balances, debts, stockValue, ...months] = await Promise.all([
       figuresFor(p.fromText, p.toText),
       figuresFor(beforeFrom, beforeTo),
       balancesAt(p.toText, opening),
       debtsNow(),
       stockValueNow(),
+      ...monthStarts.map((start) => figuresFor(start, monthEnd(start))),
     ]);
 
     return res.json({
@@ -742,6 +795,13 @@ router.get("/report", requirePermission("money.view"), async (req, res) => {
       openingSet: Boolean(opening),
       debts,
       stockValue,
+      months: months.map((m, i) => ({
+        month: monthStarts[i].slice(0, 7),
+        soFar: monthStarts[i].slice(0, 7) === today.slice(0, 7),
+        income: m.income.total,
+        costs: m.costs.total,
+        profit: m.profit,
+      })),
     });
   } catch (error) {
     return serverError(res, "Business report failed", error);
@@ -756,7 +816,7 @@ router.get("/overview", requirePermission("money.view"), async (req, res) => {
     const monthStart = `${today.slice(0, 8)}01`;
     const opening = await latestOpening();
 
-    const [todayFigures, month, balances, debts, stockValue, recentIn, recentOut, recentSales, recentPurchases] = await Promise.all([
+    const [todayFigures, month, balances, debts, stockValue, recentIn, recentOut, recentSales, recentPurchases, payDetails] = await Promise.all([
       figuresFor(today, today),
       figuresFor(monthStart, today),
       balancesAt(today, opening),
@@ -766,6 +826,7 @@ router.get("/overview", requirePermission("money.view"), async (req, res) => {
       Expense.find({ status: "done" }).sort({ createdAt: -1 }).limit(8).lean(),
       Sale.find({ status: "done", paidWith: "credit" }).sort({ createdAt: -1 }).limit(8).lean(),
       Purchase.find({ status: { $ne: "cancelled" } }).sort({ createdAt: -1 }).limit(8).lean(),
+      currentDetails(),
     ]);
 
     // the latest money movements, newest first
@@ -784,6 +845,7 @@ router.get("/overview", requirePermission("money.view"), async (req, res) => {
       month: { from: monthStart, to: today, moneyIn: month.moneyIn.total, moneyOut: month.moneyOut.total, income: month.income, costs: month.costs, profit: month.profit, sales: month.sales },
       balances,
       openingSet: Boolean(opening),
+      paymentDetailsSet: Boolean(payDetails && ((payDetails.momo && payDetails.momo.code) || (payDetails.airtel && payDetails.airtel.code) || (payDetails.bank && payDetails.bank.accountNumber))),
       debts,
       stockValue,
       recent,

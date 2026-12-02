@@ -751,7 +751,7 @@ function setSubmitting(isSubmitting) {
     }
 }
 
-function showConfirmation(booking) {
+function showConfirmation(booking, howToPay) {
     const form = document.getElementById("bookingForm");
     const confirmation = document.getElementById("bookingConfirmed");
     const reference = document.getElementById("confirmRef");
@@ -791,6 +791,11 @@ function showConfirmation(booking) {
                 return line;
             })
         );
+    }
+
+    /* how to pay: the inn's MoMo Pay code, Airtel Money or bank account (book.js) */
+    if (window.ZDHowToPay) {
+        window.ZDHowToPay.show(booking, howToPay);
     }
 
     form.hidden = true;
@@ -876,7 +881,7 @@ async function handleBookingSubmit(event) {
             );
         }
 
-        showConfirmation(result.booking || {});
+        showConfirmation(result.booking || {}, result.howToPay);
 
     } catch (error) {
         console.error("Zebra Domus booking failed:", error);

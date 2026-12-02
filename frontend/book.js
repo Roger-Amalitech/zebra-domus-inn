@@ -7,7 +7,9 @@
    - shows the chosen room's photo and stay beside the total
    - asks the booking server which rooms are free for the chosen dates, marks booked
      rooms and points the guest to the rooms still free
-   - makes "Back to the inn" return to exactly where the guest was.
+   - makes "Back to the inn" return to exactly where the guest was
+   - after booking, shows how to pay: the inn's MoMo Pay code, Airtel Money or bank account,
+     with the amount and the booking reference (window.ZDHowToPay.show, called by script.js).
    Prices, the total and sending the booking are still done by script.js. */
 (function () {
     "use strict";
@@ -28,7 +30,24 @@
             taken: function (name) { return "The " + name + " is booked for your dates."; },
             stillFree: function (names) { return "Still free: " + names + "."; },
             noneFit: function (g) { return "No free room fits " + g + (g === 1 ? " guest" : " guests") + " on these dates. Please try other dates."; },
-            allBooked: "All rooms are booked for these dates. Please choose other dates."
+            allBooked: "All rooms are booked for these dates. Please choose other dates.",
+            payTitle: "How to pay",
+            payMomo: "Pay with MoMo Pay. We confirm your booking when the money arrives.",
+            payAirtel: "Pay with Airtel Money. We confirm your booking when the money arrives.",
+            payCard: "Card payment online is not available yet. Pay by bank transfer, or by card or cash at reception when you arrive.",
+            payCardNoBank: "Card payment online is not available yet. Pay by card or cash at reception when you arrive.",
+            payLater: "We will call or message you with how to pay. You can also pay at reception when you arrive.",
+            momoCode: "MoMo Pay code", airtelCode: "Airtel Money", nameShown: "Name on your phone",
+            amount: "Amount", reference: "Your reference",
+            bank: "Bank", accountName: "Account name", accountNumber: "Account number",
+            dial: "Dial {dial}.",
+            openMomo: "Open MoMo (MTN) on your phone and choose MoMo Pay.",
+            openAirtel: "Open Airtel Money on your phone and choose to pay.",
+            enterCode: "Enter the code and the amount above.",
+            checkName: "Check the name, then confirm with your PIN.",
+            bankRef: "Write your reference with the transfer.",
+            keep: "Keep the payment SMS and your reference.",
+            copy: "Copy", copied: "Copied"
         },
         rw: {
             back: "Subira ku icumbi", backHome: "Subira kuri Zebra Domus",
@@ -45,7 +64,24 @@
             taken: function (name) { return name + " cyafashwe kuri ayo matariki."; },
             stillFree: function (names) { return "Ibikiri ubusa: " + names + "."; },
             noneFit: function (g) { return "Nta cyumba kiri ubusa cyakira " + (g === 1 ? "umushyitsi 1" : "abashyitsi " + g) + " kuri ayo matariki. Gerageza andi matariki."; },
-            allBooked: "Ibyumba byose byafashwe kuri ayo matariki. Hitamo andi matariki."
+            allBooked: "Ibyumba byose byafashwe kuri ayo matariki. Hitamo andi matariki.",
+            payTitle: "Uko wishyura",
+            payMomo: "Ishyura ukoresheje MoMo Pay. Tuzemeza icyumba cyawe amafaranga amaze kutugeraho.",
+            payAirtel: "Ishyura ukoresheje Airtel Money. Tuzemeza icyumba cyawe amafaranga amaze kutugeraho.",
+            payCard: "Kwishyura n'ikarita kuri internet ntibirashoboka. Ishyura unyuze kuri banki, cyangwa wishyure n'ikarita cyangwa amafaranga mu ntoki ugeze ku icumbi.",
+            payCardNoBank: "Kwishyura n'ikarita kuri internet ntibirashoboka. Ishyura n'ikarita cyangwa amafaranga mu ntoki ugeze ku icumbi.",
+            payLater: "Tuzaguhamagara cyangwa tukwandikire tukubwire uko wishyura. Ushobora no kwishyura ugeze ku icumbi.",
+            momoCode: "Kode ya MoMo Pay", airtelCode: "Airtel Money", nameShown: "Izina rigaragara kuri telefone",
+            amount: "Amafaranga", reference: "Nimero yawe",
+            bank: "Banki", accountName: "Izina rya konti", accountNumber: "Nimero ya konti",
+            dial: "Kanda {dial}.",
+            openMomo: "Fungura MoMo (MTN) kuri telefone yawe uhitemo MoMo Pay.",
+            openAirtel: "Fungura Airtel Money kuri telefone yawe uhitemo kwishyura.",
+            enterCode: "Andika kode n'amafaranga biri hejuru.",
+            checkName: "Reba ko izina ari ryo, hanyuma wemeze ukoresheje PIN yawe.",
+            bankRef: "Andika nimero yawe mu bisobanuro by'ihererekanya.",
+            keep: "Bika SMS yo kwishyura na nimero yawe.",
+            copy: "Koporora", copied: "Byakoporowe"
         },
         fr: {
             back: "Retour à l'auberge", backHome: "Retour à Zebra Domus",
@@ -62,7 +98,24 @@
             taken: function (name) { return name + " : déjà réservée à vos dates."; },
             stillFree: function (names) { return "Encore disponibles : " + names + "."; },
             noneFit: function (g) { return "Aucune chambre libre pour " + g + (g === 1 ? " voyageur" : " voyageurs") + " à ces dates. Essayez d'autres dates."; },
-            allBooked: "Toutes les chambres sont réservées à ces dates. Choisissez d'autres dates."
+            allBooked: "Toutes les chambres sont réservées à ces dates. Choisissez d'autres dates.",
+            payTitle: "Comment payer",
+            payMomo: "Payez avec MoMo Pay. Nous confirmons votre réservation dès réception du paiement.",
+            payAirtel: "Payez avec Airtel Money. Nous confirmons votre réservation dès réception du paiement.",
+            payCard: "Le paiement par carte en ligne n'est pas encore disponible. Payez par virement bancaire, ou par carte ou en espèces à la réception à votre arrivée.",
+            payCardNoBank: "Le paiement par carte en ligne n'est pas encore disponible. Payez par carte ou en espèces à la réception à votre arrivée.",
+            payLater: "Nous vous appellerons ou vous écrirons pour le paiement. Vous pouvez aussi payer à la réception à votre arrivée.",
+            momoCode: "Code MoMo Pay", airtelCode: "Airtel Money", nameShown: "Nom affiché sur votre téléphone",
+            amount: "Montant", reference: "Votre référence",
+            bank: "Banque", accountName: "Titulaire du compte", accountNumber: "Numéro de compte",
+            dial: "Composez {dial}.",
+            openMomo: "Ouvrez MoMo (MTN) sur votre téléphone et choisissez MoMo Pay.",
+            openAirtel: "Ouvrez Airtel Money sur votre téléphone et choisissez Payer.",
+            enterCode: "Saisissez le code et le montant ci-dessus.",
+            checkName: "Vérifiez le nom, puis confirmez avec votre code PIN.",
+            bankRef: "Indiquez votre référence avec le virement.",
+            keep: "Gardez le SMS de paiement et votre référence.",
+            copy: "Copier", copied: "Copié"
         }
     };
 
@@ -381,6 +434,119 @@
         });
     }
 
+    /* ---------- after booking: how to pay ---------- */
+
+    var lastPay = null;
+
+    /* "Dial {dial}." with the code as a link that opens the phone's dialer (# is %23 in a tel: link) */
+    function dialStep(template, code) {
+        var parts = template.split("{dial}");
+        var link = el("a", "pay-dial", code);
+        link.href = "tel:" + code.replace(/#/g, "%23");
+        return [parts[0], link, parts[1] || ""];
+    }
+
+    function copyButton(value, label) {
+        var t = tx();
+        var button = el("button", "pay-copy", t.copy);
+        button.type = "button";
+        button.setAttribute("aria-label", t.copy + ": " + label);
+        button.addEventListener("click", function () {
+            if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+            navigator.clipboard.writeText(value).then(function () {
+                button.textContent = tx().copied;
+                setTimeout(function () { button.textContent = tx().copy; }, 2000);
+            }, function () { /* the guest can still read and type it */ });
+        });
+        return button;
+    }
+
+    function fact(label, value, options) {
+        var row = el("div");
+        var dd = el("dd");
+        dd.appendChild(el("span", options && options.big ? "pay-code" : null, value));
+        if (options && options.copy) dd.appendChild(copyButton(options.copy, label));
+        row.append(el("dt", null, label), dd);
+        return row;
+    }
+
+    function steps(items) {
+        var list = el("ol", "pay-steps");
+        items.forEach(function (item) {
+            var li = el("li");
+            (Array.isArray(item) ? item : [item]).forEach(function (part) {
+                li.append(typeof part === "string" ? document.createTextNode(part) : part);
+            });
+            list.appendChild(li);
+        });
+        return list;
+    }
+
+    function renderPay() {
+        var box = byId("howToPay");
+        if (!box) return;
+        var p = lastPay && lastPay.pay;
+        var booking = lastPay && lastPay.booking;
+        if (!p || !booking || p.kind === "inn") {
+            box.hidden = true;
+            box.replaceChildren();
+            return;
+        }
+        var t = tx();
+        var ref = booking.bookingReference || "";
+        var amount = money(booking.totalPrice);
+        var parts = [el("h3", null, t.payTitle)];
+        parts[0].id = "howToPayTitle";
+
+        var wallet = p.kind === "momo" ? p.momo : p.kind === "airtel" ? p.airtel : null;
+        if (wallet) {
+            parts.push(el("p", "pay-lead", p.kind === "momo" ? t.payMomo : t.payAirtel));
+            var facts = el("dl", "pay-facts");
+            facts.append(
+                fact(p.kind === "momo" ? t.momoCode : t.airtelCode, wallet.code, { big: true, copy: wallet.code.replace(/\s/g, "") }),
+                fact(t.nameShown, wallet.name),
+                fact(t.amount, amount),
+                fact(t.reference, ref)
+            );
+            parts.push(facts);
+            parts.push(steps([
+                wallet.shortcut ? dialStep(t.dial, wallet.shortcut) : (p.kind === "momo" ? t.openMomo : t.openAirtel),
+                t.enterCode,
+                t.checkName
+            ]));
+            parts.push(el("p", "pay-keep", t.keep));
+        } else if (p.kind === "card") {
+            parts.push(el("p", "pay-lead", p.bank ? t.payCard : t.payCardNoBank));
+            if (p.bank) {
+                var bank = el("dl", "pay-facts");
+                bank.append(
+                    fact(t.bank, p.bank.name),
+                    fact(t.accountName, p.bank.accountName),
+                    fact(t.accountNumber, p.bank.accountNumber, { big: true, copy: p.bank.accountNumber.replace(/[\s-]/g, "") }),
+                    fact(t.amount, amount),
+                    fact(t.reference, ref)
+                );
+                parts.push(bank);
+                parts.push(el("p", "pay-keep", t.bankRef));
+            }
+        } else {
+            parts.push(el("p", "pay-lead", t.payLater));
+        }
+        box.replaceChildren.apply(box, parts);
+        box.hidden = false;
+    }
+
+    window.ZDHowToPay = {
+        show: function (booking, pay) {
+            lastPay = { booking: booking || {}, pay: pay || { kind: "unknown" } };
+            renderPay();
+        },
+        hide: function () {
+            lastPay = null;
+            renderPay();
+        }
+    };
+
     /* ---------- "Back to the inn" goes back to where the guest was ---------- */
 
     function setUpBack() {
@@ -436,7 +602,7 @@
             if (document.visibilityState === "visible" && dateKey()) checkAvailability();
         }, REFRESH_MS);
         var language = byId("languageSelect");
-        if (language) language.addEventListener("change", function () { setTimeout(function () { translate(); render(); }, 0); });
+        if (language) language.addEventListener("change", function () { setTimeout(function () { translate(); render(); renderPay(); }, 0); });
 
         render();
         checkAvailability();

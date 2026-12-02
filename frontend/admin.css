@@ -4451,3 +4451,215 @@ html.sheet-open body {
         gap: 6px;
     }
 }
+
+/* ---------- Reports at a glance: bar lists, profit by month, and "See all the figures" ---------- */
+
+.chart-pair {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+/* a ranked bar list: label, bar, amount */
+.bar-list {
+    margin: 0;
+    padding: 16px 16px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--white);
+}
+
+.bar-list ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.bar-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label value" "bar bar";
+    align-items: center;
+    gap: 4px 10px;
+}
+
+.bar-label {
+    grid-area: label;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bar-track {
+    display: block;
+    grid-area: bar;
+    height: 12px;
+}
+
+.bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--ink);
+}
+
+.bar-fill.is-negative {
+    background: #B42318;
+}
+
+.bar-value {
+    grid-area: value;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.bar-value.is-negative,
+.mm-value.is-negative {
+    color: #B42318;
+}
+
+.bar-empty {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/* profit each month: up for a profit, down (red) for a loss, around a zero line */
+.mz-plot {
+    position: relative;
+    flex-direction: row;
+    border-bottom: 0;
+}
+
+.mz-col {
+    justify-content: stretch;
+}
+
+.mz-half {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+.mz-up {
+    justify-content: flex-end;
+    border-bottom: 1px solid #BBBBBB; /* the zero line */
+}
+
+.mz-down {
+    justify-content: flex-start;
+}
+
+.mz-down .mm-bar {
+    border-radius: 0 0 4px 4px;
+}
+
+.mm-bar.is-negative {
+    background: #B42318;
+}
+
+.mm-bar.is-negative.is-so-far {
+    background: repeating-linear-gradient(135deg, #B42318 0 3px, #E8A49C 3px 6px);
+}
+
+.mz-down .mm-value {
+    margin-top: 4px;
+    margin-bottom: 0;
+}
+
+/* every other figure, behind one button */
+.more-figures {
+    margin-top: 22px;
+    border-top: 1px solid var(--line);
+}
+
+.more-figures > summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: fit-content;
+    min-height: 44px;
+    margin: 18px auto 0;
+    padding: 0 20px;
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    background: var(--white);
+    font-size: 15px;
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+}
+
+.more-figures > summary::-webkit-details-marker {
+    display: none;
+}
+
+.more-figures > summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+}
+
+.more-figures[open] > summary::after {
+    transform: translateY(2px) rotate(-135deg);
+}
+
+.more-figures > summary:hover {
+    background: var(--soft);
+}
+
+.more-figures > summary:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+}
+
+.more-figures[open] > summary {
+    margin-bottom: 6px;
+}
+
+#reportSummary .report-wrap,
+#monthReport .report-wrap,
+#reorderReport .report-wrap {
+    margin-top: 12px;
+}
+
+@media (min-width: 900px) {
+    .chart-pair {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media print {
+    #printReport .chart-pair {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        break-inside: avoid;
+    }
+
+    #printReport .bar-list {
+        padding: 8px 10px;
+        border-radius: 6px;
+        break-inside: avoid;
+    }
+
+    #printReport .bar-fill,
+    #printReport .mm-bar {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    #printReport .more-figures {
+        margin-top: 10px;
+        border-top: 0;
+    }
+}

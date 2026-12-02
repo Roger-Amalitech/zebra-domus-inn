@@ -14,6 +14,7 @@ const {
   availabilityForRooms,
 } = require("../utils/availability");
 const { makeLimit, filledTrap, phoneKey } = require("../utils/limits");
+const { currentDetails, howToPay } = require("../utils/paymentDetails");
 
 const MAX_NIGHTS = 60;
 
@@ -287,6 +288,15 @@ router.post("/", async (req, res) => {
     madePerHour.add(ip);
     madePerDay.add(ip);
 
+    // how this guest pays: the inn's MoMo Pay or Airtel code (or bank account), with the amount and reference
+    let payment = { kind: "inn" };
+    try {
+      payment = howToPay(booking.paymentMethod, await currentDetails());
+    } catch (error) {
+      console.error("Payment details failed:", error.message); // the booking is saved; the guest is contacted
+      payment = { kind: "unknown" };
+    }
+
     return res.status(201).json({
       success: true,
       message: "Booking request received successfully.",
@@ -305,6 +315,7 @@ router.post("/", async (req, res) => {
         paymentStatus: booking.paymentStatus,
         bookingStatus: booking.bookingStatus,
       },
+      howToPay: payment,
     });
   } catch (error) {
     console.error("Booking creation failed:", error.message);
