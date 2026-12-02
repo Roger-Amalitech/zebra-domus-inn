@@ -1098,13 +1098,13 @@ router.get("/report", requirePermission("stock.view"), async (req, res) => {
 });
 
 /* ---------- Month by month (owner) ----------
-   GET /months: the last 6 calendar months, this one so far. For each month: money paid
+   GET /months: the last 12 calendar months, this one so far. For each month: money paid
    to suppliers (and by category), stock used, written off and count differences (each
    item at its last price paid, like the report), room-nights sold and the value in store
    at the month's end. Also this month so far against the same days of last month, and
    the price paid for each item last month and this month (from the purchases). */
 
-const MONTHS_SHOWN = 6;
+const MONTHS_SHOWN = 12;
 
 function nextMonthText(month) {
   const [year, mon] = month.split("-").map(Number);

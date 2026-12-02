@@ -4537,13 +4537,6 @@
         return rows;
     }
 
-    // leave out the empty months before the money records start (keep at least the last two)
-    function monthsFromFirst(months) {
-        var first = months.findIndex(function (m) { return m.income || m.costs; });
-        if (first < 0) first = months.length - 2;
-        return months.slice(Math.max(0, Math.min(first, months.length - 2)));
-    }
-
     async function loadBizReport(quiet) {
         var box = $("bizReport");
         var more = $("bizReportMore");
@@ -4566,20 +4559,23 @@
             moneyStat(r.costs.total, "Costs", changeShort(r.costs.total, r.before.costs) ? changeShort(r.costs.total, r.before.costs) + " vs the period before" : "Stock and expenses"),
             profitStat(r.profit, "Profit", change && r.before.profit > 0 && r.profit >= 0 ? change + " vs the period before" : "Earned less costs")
         ]));
+        // the money earned each month
+        box.appendChild(trendChart({
+            title: "Money earned each month",
+            tipName: "Earned",
+            extra: function (m) { return [["Costs", rwf(m.costs)], [m.profit < 0 ? "Loss" : "Profit", rwf(Math.abs(m.profit))]]; },
+            months: trendFrom((r.months || []).map(function (m) { return { month: m.month, soFar: m.soFar, line: m.income, costs: m.costs, profit: m.profit }; }))
+        }));
         box.appendChild(chartPair(
             barList("Money came from", incomeLines(r).map(function (l) { return { label: l[0], value: l[1] }; }), { empty: "No money earned yet." }),
             barList("Money went on", costBars(r), { empty: "No costs yet." })
         ));
-        box.appendChild(chartPair(
-            monthsAroundZero("Profit each month", monthsFromFirst(r.months || []).map(function (m) { return { month: m.month, value: m.profit, soFar: m.soFar }; })),
-            barList("Money in each account", r.balances.accounts.map(function (a) { return { label: ACCOUNT_NAMES[a.account], value: a.balance }; }),
-                { keepOrder: true, empty: r.openingSet ? "Nothing in the accounts." : "Set the starting balances (Money in)." })
-        ));
+        box.appendChild(barList("Money in each account", r.balances.accounts.map(function (a) { return { label: ACCOUNT_NAMES[a.account], value: a.balance }; }),
+            { keepOrder: true, empty: r.openingSet ? "Nothing in the accounts." : "Set the starting balances (Money in)." }));
         box.appendChild(el("div", { className: "stats money-stats biz-stats is-two" }, [
             moneyStat(r.debts.owed, "Customers owe", r.debts.count ? plural(r.debts.customers, "customer", "customers") : "Nobody"),
             moneyStat(r.stockValue, "Stock in the store", "Now")
         ]));
-
         box = more; // every figure, behind "See all the figures"
         var rows = [[{ text: "Income", className: "is-strong" }, ""]]
             .concat(incomeLines(r).map(function (l) { return ["   " + l[0], num(l[1])]; }))
@@ -6587,46 +6583,202 @@
         return figure;
     }
 
-    /* One column per month around a zero line: a profit goes up (ink), a loss goes down
-       (red, with a minus sign). This month (so far) is striped. Amounts on the last two
-       months; every month on hover and for screen readers. rows: [{ month, value, soFar }] */
-    function monthsAroundZero(titleText, rows) {
-        var up = Math.max.apply(null, rows.map(function (r) { return Math.max(r.value, 0); }).concat([0]));
-        var down = Math.max.apply(null, rows.map(function (r) { return Math.max(-r.value, 0); }).concat([0]));
-        if (!up && !down) up = 1;
-        var upShare = up / (up + down);
+    /* ----- Month by month: one glowing white line on black, few words -----
+       One measure per chart, the month names, and one % (the latest full month against
+       the month before). This month (so far) is dashed and gets no % (half a month against
+       a whole one would mislead). Point at or tap a month for its figures; with the
+       keyboard, the arrow keys move along the months. Printing turns it white (admin.css). */
 
-        var plot = el("div", {
-            className: "mm-plot mz-plot",
-            role: "img",
-            "aria-label": titleText + ": " + rows.map(function (r) {
-                return shortMonth(r.month) + (r.soFar ? " so far" : "") + (r.value < 0 ? " loss " : " ") + rwf(Math.abs(r.value));
-            }).join(", ")
+    var trendCount = 0;
+    var SVG_NS = "http://www.w3.org/2000/svg";
+
+    function svgEl(tag, attrs, children) {
+        var node = document.createElementNS(SVG_NS, tag);
+        Object.keys(attrs || {}).forEach(function (key) {
+            if (attrs[key] !== null && attrs[key] !== undefined) node.setAttribute(key, String(attrs[key]));
         });
-        var axis = el("div", { className: "mm-axis", "aria-hidden": "true" });
+        (children || []).forEach(function (child) { if (child) node.appendChild(child); });
+        return node;
+    }
 
-        rows.forEach(function (r, i) {
-            var labelled = i >= rows.length - 2;
-            var bar = el("span", { className: "mm-bar" + (r.value < 0 ? " is-negative" : "") + (r.soFar ? " is-so-far" : "") });
-            var scale = r.value >= 0 ? up : down;
-            bar.style.height = (r.value ? Math.max(3, Math.round(Math.abs(r.value) / scale * 100)) : 0) + "%";
-            var valueText = el("span", { className: "mm-value" + (r.value < 0 ? " is-negative" : ""), text: (r.value < 0 ? "−" : "") + num(Math.abs(r.value)) });
-            var top = el("div", { className: "mz-half mz-up" }, r.value >= 0 ? [labelled ? valueText : null, bar] : []);
-            var bottom = el("div", { className: "mz-half mz-down" }, r.value < 0 ? [bar, labelled ? valueText : null] : []);
-            top.style.height = Math.round(upShare * 100) + "%";
-            bottom.style.height = Math.round((1 - upShare) * 100) + "%";
-            plot.appendChild(el("div", { className: "mm-col mz-col" }, [
-                top, bottom,
-                el("span", { className: "mm-tip", "aria-hidden": "true", text: monthOnly(r.month) + (r.soFar ? " so far" : "") + ": " + (r.value < 0 ? "loss of " : "") + rwf(Math.abs(r.value)) })
-            ]));
-            axis.appendChild(el("span", { text: shortMonth(r.month) + (r.soFar ? " (so far)" : "") }));
-        });
+    // 1,250,000 -> 1.3M · 850,000 -> 850k · 900 -> 900
+    function compactNumber(value) {
+        var n = Math.abs(Math.round(value || 0));
+        var sign = value < 0 ? "−" : "";
+        if (n >= 1000000) return sign + (n / 1000000).toFixed(n >= 10000000 ? 0 : 1).replace(/\.0$/, "") + "M";
+        if (n >= 1000) return sign + Math.round(n / 1000) + "k";
+        return sign + n;
+    }
 
-        return el("figure", { className: "mm-chart" }, [
-            el("figcaption", { className: "mm-chart-title" }, [el("strong", { text: titleText }), el("span", { text: "RWF" })]),
-            plot,
-            axis
+    // the months worth drawing: from the first one with a value (at least the last two)
+    function trendFrom(rows) {
+        var first = rows.findIndex(function (r) { return r.line; });
+        if (first < 0) first = rows.length - 2;
+        return rows.slice(Math.max(0, Math.min(first, rows.length - 2)));
+    }
+
+    /* options: { title, months: [{ month, soFar, line }], tipName, extra?(m) -> [[label, text], …] } */
+    function trendChart(options) {
+        trendCount += 1;
+        var id = "trend" + trendCount;
+        var rows = options.months || [];
+
+        // the latest full month, written at the top right: "Nov: RWF 1.2M"
+        var lastFull = rows.length - 1 - (rows.length && rows[rows.length - 1].soFar ? 1 : 0);
+        var latest = lastFull >= 0 ? rows[lastFull] : null;
+        var head = el("div", { className: "trend-head" }, [
+            el("h3", { className: "trend-title", text: options.title }),
+            latest ? el("span", { className: "trend-side", text: shortMonth(latest.month) + ": RWF " + compactNumber(latest.line) }) : null
         ]);
+        var tip = el("div", { className: "trend-tip", role: "status", "aria-live": "polite", hidden: true });
+        var plot = el("div", { className: "trend-plot" });
+
+        var figure = el("figure", {
+            className: "trend",
+            tabindex: "0",
+            "aria-label": options.title + ": " + rows.map(function (r) {
+                return monthOnly(r.month) + (r.soFar ? " so far" : "") + " " + rwf(r.line);
+            }).join(", ") + ". Use the left and right arrow keys to read each month."
+        }, [head, plot, tip]);
+
+        var state = { width: 0, selected: -1, geometry: null };
+
+        function percentAt(i) {
+            if (i < 1 || rows[i].soFar) return "";
+            return changeShort(rows[i].line, rows[i - 1].line);
+        }
+
+        function draw() {
+            var width = Math.round(plot.clientWidth);
+            if (!width || width === state.width) return;
+            state.width = width;
+            var height = 210;
+            var top = 30;
+            var bottom = 26;
+            var side = 6;
+            var innerH = height - top - bottom;
+            var n = rows.length;
+            var slot = (width - side * 2) / Math.max(n, 1);
+            var max = Math.max.apply(null, rows.map(function (r) { return r.line || 0; }).concat([1])) * 1.1;
+            var x = function (i) { return side + slot * (i + 0.5); };
+            var y = function (v) { return top + innerH - Math.max(0, v) / max * innerH; };
+            var base = top + innerH;
+
+            var svg = svgEl("svg", { width: width, height: height, viewBox: "0 0 " + width + " " + height, "class": "trend-svg", "aria-hidden": "true", focusable: "false" }, [
+                svgEl("defs", {}, [
+                    svgEl("linearGradient", { id: id + "-area", x1: 0, y1: 0, x2: 0, y2: 1 }, [
+                        svgEl("stop", { offset: "0%", "class": "trend-area-top" }),
+                        svgEl("stop", { offset: "100%", "class": "trend-area-bottom" })
+                    ]),
+                    svgEl("filter", { id: id + "-glow", x: "-20%", y: "-40%", width: "140%", height: "180%" }, [
+                        svgEl("feGaussianBlur", { stdDeviation: 3, result: "blur" }),
+                        svgEl("feMerge", {}, [svgEl("feMergeNode", { "in": "blur" }), svgEl("feMergeNode", { "in": "SourceGraphic" })])
+                    ])
+                ])
+            ]);
+            svg.appendChild(svgEl("line", { x1: side, x2: width - side, y1: base, y2: base, "class": "trend-base" }));
+
+            // the line and the soft light under it; this month (so far) dashed
+            var points = rows.map(function (r, i) { return [x(i), y(r.line || 0)]; });
+            var toPath = function (list) { return list.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(""); };
+            if (points.length > 1) {
+                svg.appendChild(svgEl("path", {
+                    d: toPath(points) + "L" + points[points.length - 1][0].toFixed(1) + "," + base + "L" + points[0][0].toFixed(1) + "," + base + "Z",
+                    "class": "trend-area", fill: "url(#" + id + "-area)"
+                }));
+            }
+            var glow = svgEl("g", { "class": "trend-glow", filter: "url(#" + id + "-glow)" });
+            var solid = points.slice(0, lastFull + 1);
+            if (solid.length > 1) glow.appendChild(svgEl("path", { d: toPath(solid), "class": "trend-line" }));
+            if (lastFull >= 0 && lastFull < points.length - 1) glow.appendChild(svgEl("path", { d: toPath(points.slice(lastFull)), "class": "trend-line is-so-far" }));
+            svg.appendChild(glow);
+
+            // one glowing dot and its % on the latest full month; a hollow dot on this month
+            if (lastFull >= 0) {
+                var p = points[lastFull];
+                svg.appendChild(svgEl("circle", { cx: p[0], cy: p[1], r: 10, "class": "trend-halo" }));
+                svg.appendChild(svgEl("circle", { cx: p[0], cy: p[1], r: 4.5, "class": "trend-dot" }));
+                var change = percentAt(lastFull);
+                if (change) {
+                    var above = p[1] - 15 > 14;
+                    var label = svgEl("text", { x: Math.min(Math.max(p[0], side + 20), width - side - 20), y: above ? p[1] - 15 : p[1] + 22, "class": "trend-pct", "text-anchor": "middle" });
+                    label.textContent = change;
+                    svg.appendChild(label);
+                }
+            }
+            if (lastFull < points.length - 1) {
+                var q = points[points.length - 1];
+                svg.appendChild(svgEl("circle", { cx: q[0], cy: q[1], r: 3.5, "class": "trend-dot is-so-far" }));
+            }
+
+            // months along the bottom (every other one when they are close together)
+            var every = slot < 30 ? 2 : 1;
+            rows.forEach(function (r, i) {
+                if ((n - 1 - i) % every !== 0) return;
+                var text = svgEl("text", { x: x(i), y: height - 6, "class": "trend-month", "text-anchor": "middle" });
+                text.textContent = shortMonth(r.month);
+                svg.appendChild(text);
+            });
+
+            // where you point: a thin line and that month's figures
+            var cross = svgEl("line", { x1: 0, x2: 0, y1: top - 6, y2: base, "class": "trend-cross", visibility: "hidden" });
+            svg.appendChild(cross);
+            rows.forEach(function (r, i) {
+                var hit = svgEl("rect", { x: side + slot * i, y: 0, width: slot, height: height, "class": "trend-hit" });
+                hit.addEventListener("pointerenter", function () { select(i); });
+                hit.addEventListener("pointerdown", function () { select(i); });
+                svg.appendChild(hit);
+            });
+            svg.addEventListener("pointerleave", function (event) { if (event.pointerType === "mouse") select(-1); });
+
+            plot.textContent = "";
+            plot.appendChild(svg);
+            state.geometry = { x: x, cross: cross };
+            if (state.selected >= 0) select(state.selected);
+        }
+
+        function select(i) {
+            state.selected = i;
+            var g = state.geometry;
+            if (!g || i < 0 || i >= rows.length) {
+                tip.hidden = true;
+                if (g) g.cross.setAttribute("visibility", "hidden");
+                return;
+            }
+            var r = rows[i];
+            var cx = g.x(i);
+            g.cross.setAttribute("x1", cx);
+            g.cross.setAttribute("x2", cx);
+            g.cross.setAttribute("visibility", "visible");
+            var lines = [el("strong", { text: monthName(r.month) + (r.soFar ? " (so far)" : "") }),
+                el("span", { text: options.tipName + ": " + rwf(r.line) })];
+            (options.extra ? options.extra(r) : []).forEach(function (pair) { lines.push(el("span", { text: pair[0] + ": " + pair[1] })); });
+            var change = percentAt(i);
+            if (change) lines.push(el("span", { className: "trend-tip-change", text: change + " vs " + shortMonth(rows[i - 1].month) }));
+            tip.replaceChildren.apply(tip, lines);
+            tip.hidden = false;
+            var tipW = tip.offsetWidth || 160;
+            var left = Math.max(8, Math.min(plot.offsetLeft + cx - tipW / 2, figure.clientWidth - tipW - 8));
+            tip.style.left = Math.round(left) + "px";
+            tip.style.top = Math.round(plot.offsetTop + 4) + "px";
+        }
+
+        figure.addEventListener("keydown", function (event) {
+            if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+                event.preventDefault();
+                var next = state.selected < 0 ? rows.length - 1 : state.selected + (event.key === "ArrowRight" ? 1 : -1);
+                select(Math.max(0, Math.min(rows.length - 1, next)));
+            } else if (event.key === "Escape") {
+                select(-1);
+            }
+        });
+        figure.addEventListener("focusout", function () { select(-1); });
+
+        // drawn at the real width, again whenever the width changes (turning a phone, opening a panel)
+        if ("ResizeObserver" in window) new ResizeObserver(function () { draw(); }).observe(plot);
+        else setTimeout(draw, 0);
+
+        return figure;
     }
 
     function chartPair(a, b) {
@@ -7032,39 +7184,6 @@
         return rows.slice(Math.min(first, rows.length - 2));
     }
 
-    /* A small column chart: one bar per month, the same ink for every month,
-       this month (so far) striped; values on the last two bars, the rest on hover and in the table. */
-    function monthChart(titleText, rows, valueOf) {
-        var values = rows.map(valueOf);
-        var max = Math.max.apply(null, values.concat([1]));
-        var plot = el("div", {
-            className: "mm-plot",
-            role: "img",
-            "aria-label": titleText + " per month: " + rows.map(function (m, i) {
-                return shortMonth(m.month) + (m.soFar ? " so far" : "") + " " + rwf(values[i]);
-            }).join(", ")
-        });
-        var axis = el("div", { className: "mm-axis", "aria-hidden": "true" });
-
-        rows.forEach(function (m, i) {
-            var labelled = i >= rows.length - 2;
-            var bar = el("span", { className: "mm-bar" + (m.soFar ? " is-so-far" : "") });
-            bar.style.height = Math.max(values[i] > 0 ? 2 : 0, Math.round((values[i] / max) * 100)) + "%";
-            plot.appendChild(el("div", { className: "mm-col" }, [
-                labelled ? el("span", { className: "mm-value", text: num(values[i]) }) : null,
-                bar,
-                el("span", { className: "mm-tip", "aria-hidden": "true", text: monthOnly(m.month) + (m.soFar ? " so far" : "") + ": " + rwf(values[i]) })
-            ]));
-            axis.appendChild(el("span", { text: shortMonth(m.month) + (m.soFar ? " (so far)" : "") }));
-        });
-
-        return el("figure", { className: "mm-chart" }, [
-            el("figcaption", { className: "mm-chart-title" }, [el("strong", { text: titleText }), el("span", { text: "RWF" })]),
-            plot,
-            axis
-        ]);
-    }
-
     function renderMonths(data) {
         var box = $("monthReport");
         var more = $("monthMore");
@@ -7079,12 +7198,13 @@
         var nowName = monthOnly(data.thisMonth);
         var beforeName = monthOnly(data.lastMonth);
 
-        // at a glance: the last months in two charts (the cards above compare this month with last month)
-        box.appendChild(title("Month by month"));
-        box.appendChild(el("div", { className: "mm-charts" }, [
-            monthChart("Bought each month", rows, function (m) { return m.bought; }),
-            monthChart("Used or sold each month", rows, function (m) { return m.used; })
-        ]));
+        // at a glance: the stock used each month
+        box.appendChild(trendChart({
+            title: "Stock used each month",
+            tipName: "Used or sold",
+            extra: function (m) { return [["Bought", rwf(m.bought)]]; },
+            months: trendFrom(data.months.map(function (m) { return Object.assign({}, m, { line: m.used }); }))
+        }));
         var rises = (data.prices || []).filter(function (p) { return p.before !== null && p.now !== null && p.now > p.before; });
         if (rises.length) {
             box.appendChild(dataTable("Prices that went up since " + beforeName,
@@ -7137,12 +7257,13 @@
             return rows.some(function (m) { return m.byCategory && m.byCategory[c]; });
         });
         if (categories.length) {
+            var recent = rows.slice(-6); // six columns at most
             box.appendChild(dataTable("Paid to suppliers, by category",
-                [{ head: "Category", left: true }].concat(rows.map(function (m) { return { head: shortMonth(m.month) + (m.soFar ? " (so far)" : "") }; })),
+                [{ head: "Category", left: true }].concat(recent.map(function (m) { return { head: shortMonth(m.month) + (m.soFar ? " (so far)" : "") }; })),
                 categories.map(function (c) {
-                    return [c].concat(rows.map(function (m) { return m.byCategory[c] ? rwf(m.byCategory[c]) : "—"; }));
+                    return [c].concat(recent.map(function (m) { return m.byCategory[c] ? rwf(m.byCategory[c]) : "—"; }));
                 }),
-                ["Total"].concat(rows.map(function (m) { return rwf(m.bought); })), "category-months stack"));
+                ["Total"].concat(recent.map(function (m) { return rwf(m.bought); })), "category-months stack"));
         }
 
         // prices paid: last month and this month
