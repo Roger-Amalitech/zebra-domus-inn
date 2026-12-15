@@ -38,7 +38,7 @@ const PERMISSIONS = [
   { key: "sales.cancel", label: "Cancel a sale" },
   { key: "expenses.record", label: "Record expenses" },
   { key: "expenses.cancel", label: "Cancel an expense" },
-  { key: "money.view", label: "See money in and out, balances, profit and business reports" },
+  { key: "money.view", label: "See money in and out, balances, profit and money reports" },
 ];
 
 const ALL = PERMISSIONS.map((p) => p.key);

@@ -387,7 +387,7 @@ async function closeDebt(req, res, how) {
     const reason = text((req.body || {}).reason).slice(0, 200);
     if (reason.length < 3) return bad(res, how === "forgiven" ? "Write why the rest is forgiven." : "Write why this debt is cancelled.");
     if (how === "cancelled" && debt.paid > 0) return bad(res, `They already paid ${rwf(debt.paid)}, so it can't be cancelled. Forgive what is left instead.`);
-    if (how === "cancelled" && debt.sale) return bad(res, `This debt is for sale ${debt.linkedRef}. Cancel the sale instead (in Business, Sales): the items go back into the store.`);
+    if (how === "cancelled" && debt.sale) return bad(res, `This debt is for sale ${debt.linkedRef}. Cancel the sale instead (in Money, Sales): the items go back into the store.`);
 
     const still = left(debt);
     const set = { status: how, reason, closedAt: new Date(), closedByName: req.admin.name };

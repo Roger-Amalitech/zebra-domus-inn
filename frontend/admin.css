@@ -3674,6 +3674,16 @@ html.sheet-open body {
     cursor: pointer;
 }
 
+/* a small link between Stock and Money ("See it in Stock", "Money report") */
+.section-link {
+    padding: 4px 0;
+    font-size: inherit;
+}
+
+.section-links {
+    margin-top: 4px;
+}
+
 .setup-steps {
     display: grid;
     gap: 18px;

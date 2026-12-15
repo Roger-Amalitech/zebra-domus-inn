@@ -78,7 +78,7 @@
             </a>
             <a href="#business" class="tab" data-view="business" data-perm="money.view|sales.record|expenses.record|debts.view" hidden>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M6 16v-5"/><path d="M11 16V8"/><path d="M16 16v-3"/><path d="M5 9l5-4 4 3 5-4"/></svg>
-                <span>Business</span>
+                <span>Money</span>
             </a>
             <a href="#rooms" class="tab" data-view="rooms" data-perm="rooms.manage" data-more hidden>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18V7"/><path d="M3 14h18v4"/><path d="M21 18v-4a3 3 0 0 0-3-3h-7v3"/><circle cx="7" cy="11" r="2"/></svg>
@@ -199,15 +199,16 @@
             <div class="list" id="eventList"></div>
         </section>
 
-        <!-- BUSINESS: sales, expenses, money in and out, debts and reports (Overview, Money in
-             and Reports are the owner's; the manager records sales, expenses and debts) -->
+        <!-- MONEY (inside the code still "business"): sales, expenses, money in and out, debts and
+             reports (Overview, Money in and Reports are the owner's; the manager records sales,
+             expenses and debts). Things in the store are in STOCK. -->
         <section class="view" id="view-business" aria-labelledby="businessHeading" hidden>
             <div class="view-head">
-                <h1 id="businessHeading">Business</h1>
-                <p class="muted" id="businessIntro">Sales, expenses, money in and out, debts and reports.</p>
+                <h1 id="businessHeading">Money</h1>
+                <p class="muted" id="businessIntro">Money in and out: rooms, events, sales, expenses, debts and profit.</p>
             </div>
 
-            <div class="segmented stock-tabs biz-tabs" role="group" aria-label="Business sections">
+            <div class="segmented stock-tabs biz-tabs" role="group" aria-label="Money sections">
                 <button type="button" data-biz-tab="overview" data-perm="money.view" aria-pressed="false" hidden>Overview</button>
                 <button type="button" data-biz-tab="sales" data-perm="sales.record|money.view" aria-pressed="false" hidden>Sales</button>
                 <button type="button" data-biz-tab="expenses" data-perm="expenses.record|money.view" aria-pressed="false" hidden>Expenses</button>
@@ -432,7 +433,7 @@
         <section class="view" id="view-stock" aria-labelledby="stockHeading" hidden>
             <div class="view-head">
                 <h1 id="stockHeading">Stock</h1>
-                <p class="muted" id="stockIntro">What came into the store, what was used and what remains.</p>
+                <p class="muted" id="stockIntro">Things in the store: buying, giving out, counting and what to buy.</p>
             </div>
 
             <div class="stats" id="stockStats" data-perm="stock.view"></div>

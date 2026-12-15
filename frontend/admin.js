@@ -1062,7 +1062,8 @@
     function viewFromHash() {
         var view = window.location.hash.replace("#", "");
         if (view === "staff") view = "users"; // its earlier name
-        if (view === "debts") { // Debts now lives in Business
+        if (view === "money") view = "business"; // the section is called Money on screen
+        if (view === "debts") { // Debts now lives in Money
             view = "business";
             biz.tab = "debts";
         }
@@ -1070,7 +1071,7 @@
         return view;
     }
 
-    var TITLES = { today: "Today", bookings: "Bookings", events: "Events", business: "Business", availability: "Availability", stock: "Stock", rooms: "Rooms", users: "Users", account: "My account" };
+    var TITLES = { today: "Today", bookings: "Bookings", events: "Events", business: "Money", availability: "Availability", stock: "Stock", rooms: "Rooms", users: "Users", account: "My account" };
 
     function show(view, first) {
         var changed = view !== current || first;
@@ -1100,7 +1101,32 @@
 
         if (changed) window.scrollTo(0, 0);
 
-        load(view, false);
+        return load(view, false);
+    }
+
+    /* Opens a tab of Stock from somewhere else (Money's "Add purchase", a sale, a report link).
+       pushState: the Back button returns to where you were, and the section loads only once. */
+    function openInStock(tab) {
+        stock.tab = tab;
+        if (window.location.hash !== "#stock" && window.history && window.history.pushState) {
+            window.history.pushState(null, "", "#stock");
+        }
+        return show("stock");
+    }
+
+    function openInMoney(tab) {
+        biz.tab = tab;
+        if (window.location.hash !== "#business" && window.history && window.history.pushState) {
+            window.history.pushState(null, "", "#business");
+        }
+        return show("business");
+    }
+
+    // a small link inside a page: "See it in Stock"
+    function linkButton(text, onClick) {
+        var b = el("button", { type: "button", className: "link-button section-link", text: text });
+        b.addEventListener("click", onClick);
+        return b;
     }
 
     /* ----- Phones: at most five buttons in the bottom bar ----- */
@@ -3661,7 +3687,7 @@
         });
         BIZ_TABS.forEach(function (name) { $("biz-" + name).hidden = name !== tab; });
         $("businessIntro").textContent = can("money.view")
-            ? "Sales, expenses, money in and out, debts and reports."
+            ? "Money in and out: rooms, events, sales, expenses, debts and profit."
             : "Record sales, expenses and customers who owe money.";
     }
 
@@ -3773,8 +3799,10 @@
         showBizTab("report");
         load("business", false);
     });
+    // purchases live in Stock: go there, then open "What did you buy?"
     $("quickPurchase").addEventListener("click", async function () {
         try {
+            await openInStock("purchases");
             if (!stock.items || !stock.items.length) stock.items = (await api("GET", "/admin/stock/items")).items;
             openPurchaseForm();
         } catch (error) {
@@ -3880,6 +3908,12 @@
             !done ? el("p", { className: "booking-meta", text: "Cancelled by " + sale.cancelledByName + ": " + sale.reason }) : null
         ];
         var actions = el("div", { className: "booking-actions" });
+        if (can("stock.view")) {
+            details.push(el("p", { className: "booking-meta" }, [
+                done ? "These items left the store. " : "These items went back into the store. ",
+                linkButton("See it in Stock", function () { openInStock("changes"); })
+            ]));
+        }
         if (done && can("sales.cancel")) {
             actions.appendChild(button("Cancel sale", "btn-ghost btn-danger", function () {
                 openReasonForm({
@@ -4511,7 +4545,7 @@
 
     $("bizDownload").addEventListener("click", function () {
         if (!biz.report) return;
-        window.ZDXlsx.download("zebra-domus-business-report-" + biz.report.from + "-to-" + biz.report.to + ".xlsx", bizExcel(biz.report));
+        window.ZDXlsx.download("zebra-domus-money-report-" + biz.report.from + "-to-" + biz.report.to + ".xlsx", bizExcel(biz.report));
     });
 
     function costLines(r) {
@@ -4583,6 +4617,13 @@
             moneyStat(r.debts.owed, "Customers owe", r.debts.count ? plural(r.debts.customers, "customer", "customers") : "Nobody"),
             moneyStat(r.stockValue, "Stock in the store", "Now")
         ]));
+        // this report is about money; what was bought, used and thrown away is in Stock
+        if (can("stock.view")) {
+            box.appendChild(el("p", { className: "report-note section-links" }, [
+                "What was bought, used, thrown away, and what to buy: ",
+                linkButton("Stock report", function () { openInStock("report"); })
+            ]));
+        }
 
         box = more; // every figure, behind "See all the figures"
         var rows = [[{ text: "Income", className: "is-strong" }, ""]]
@@ -4639,7 +4680,7 @@
         copy.className = "pr-body";
         var head = el("header", { className: "pr-head" }, [
             el("div", { className: "pr-logo" }, [el("img", { src: "images/logo/zebra-domus-logo-white.png", alt: "Zebra Domus Inn" })]),
-            el("div", { className: "pr-title" }, [el("h1", { text: "Business report" }), el("p", { text: "Zebra Domus Inn · Huye, Rwanda" })]),
+            el("div", { className: "pr-title" }, [el("h1", { text: "Money report" }), el("p", { text: "Zebra Domus Inn · Huye, Rwanda" })]),
             el("dl", { className: "pr-meta" }, [
                 el("dt", { text: "Period" }), el("dd", { text: rangeText(r.from, r.to) }),
                 el("dt", { text: "Printed by" }), el("dd", { text: user.name + " (" + (ROLE_NAMES[user.role] || user.role) + ")" }),
@@ -4656,7 +4697,7 @@
     function bizExcel(r) {
         var H = function (t) { return { v: t, s: "head" }; };
         var M = function (n) { return { v: Math.round(n || 0), s: "money" }; };
-        var footer = "Zebra Domus Inn · Business report · " + rangeText(r.from, r.to);
+        var footer = "Zebra Domus Inn · Money report · " + rangeText(r.from, r.to);
         var p = [
             [{ v: "Zebra Domus Inn · Profit and loss", s: "title" }],
             [{ v: rangeText(r.from, r.to), s: "subtitle" }],
@@ -6671,6 +6712,13 @@
             }).concat(t.writtenOff ? [{ label: "Thrown away", value: t.writtenOff }] : []), { empty: "Nothing left the store." }),
             barList("What was bought", (data.spent || []).map(function (r) { return { label: r.category, value: r.spent }; }), { empty: "Nothing was bought." })
         ));
+        // this report is about the store; profit is in Money
+        if (can("money.view")) {
+            box.appendChild(el("p", { className: "report-note section-links" }, [
+                "Profit, costs and the money in each account: ",
+                linkButton("Money report", function () { openInMoney("report"); })
+            ]));
+        }
 
         box = more; // every other figure goes behind "See all the figures"
         box.appendChild(title("Summary"));
@@ -7931,7 +7979,7 @@
         $("stockHeading").textContent = staffOnly ? "Supplies" : "Stock";
         $("stockIntro").textContent = staffOnly
             ? "Ask for what your department needs. The manager issues it; then confirm you received it."
-            : "What came into the store, what was used and what remains.";
+            : "Things in the store: buying, giving out, counting and what to buy.";
 
         if (!stock.tab || !stockTabAllowed(stock.tab)) stock.tab = defaultStockTab();
 
